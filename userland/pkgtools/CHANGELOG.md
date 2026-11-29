@@ -1,3 +1,7 @@
+## 2026-11-29 — apkg 0.3.16 on the release line: no amix-base on a system that has none (cb843b6a)
+
+The same bytes as next's 50d9f780. An install that would lay amix-base on a system without it (not a 1.1 install) is refused before any download, naming https://amigaux.org/install/from-1.0/; an upgrade there says so once and goes on. README and design.md: the 1.0 tree is at the docroot.
+
 ## 2026-11-26 — apkg 0.3.15 on the release line: a pkgadd that stops part-way is reported as such (4878ed75)
 
 The same bytes as next's e58ee6e6. An upgrade no longer calls the installed version untouched when the engine has left the package partial; apkg says it is partially installed, names the command that lays it again, and the transaction summary marks it. A pkgadd that fails before laying anything reads as before. Host tests 724/724.
