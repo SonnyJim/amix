@@ -1,3 +1,7 @@
+## 2026-11-29 — apkg 0.3.17 on the release line: a CD repository on a directory the upgrade lays is refused (c2ac8215)
+
+The same bytes as next's e1bc6e23; APKG-0.3.17.pkg is identical from both lines (md5 4e946949). A file:// repository on a mount point that a package of the transaction ships (a CD on /cdrom, which cdfs ships) is refused before anything is staged, naming another place to mount it. A medium without a catalog says "no catalog at <path>/catalog", and names a CD written without Rock Ridge or Joliet names. apkg.1: "A REPOSITORY ON A CD".
+
 ## 2026-11-29 — apkg 0.3.16 on the release line: no amix-base on a system that has none (cb843b6a)
 
 The same bytes as next's 50d9f780. An install that would lay amix-base on a system without it (not a 1.1 install) is refused before any download, naming https://amigaux.org/install/from-1.0/; an upgrade there says so once and goes on. README and design.md: the 1.0 tree is at the docroot.
