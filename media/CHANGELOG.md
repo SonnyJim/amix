@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-29 — the ZZ9000 ethernet driver on the media (10e926f3..9749e671)
+
+zz9knet-k30/-k46 in every profile's KERNEL_MODPKGS, on every install and ready image. The first-boot dialog offers zzn0 and, on a ZZ9000, asks its station address (mac= in modreg.local.d, in effect from the next start). The text check leaves "station address" alone. installer.md, address-by-card.md and a release-notes draft. Tested in emulation only.
+
 ## 2026-11-16 — the 1.1.2 netinstall images (75a0cef2)
 
 The netinstall RAM-disk pins move to ni-k30-1.1.2-2 and ni-k46-1.1.2-2: the 1.1.2 installer (shown version 1.1.2, va2000 in every generation, xstart -n warned), the -78/-67 kernels' xsurf 1.0.0-4 and z3660eth boot modules, k30's ufs; room 25.8 % (k30) and 21.7 % (k46) of blocks free. Fresh netinstalls of the full set pass on both lines, x11r63 6.3-11's conffiles seeded at the second stage.
