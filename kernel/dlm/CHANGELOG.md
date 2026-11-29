@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-29 — character major 57 for zz9knet; kbootset -47 (32e5e9c7, 035ad3a1)
+
+Character major 57 for zz9knet, the MNT ZZ9000 ethernet module (STREAMS, DLPI, zzn0; boot class on zorro:6d6e:03 and 6d6e:04, shared with z3660rtg); C3-5 v27 short name zz9knet. kbootset 1.1.0.261128-47 knows the major (package 311cedd1): install it before zz9knet, whose packages carry it as their kbootset floor.
+
 ## 2026-11-17 — C2-2 version 8: the module-floor base (c1adceae)
 
 C2-2 version 8: kbootset.conf's module-floor base. A module row whose kbootset floor is at or below it is written without kbootset=, so apkg 0.3.11 on 1.1.1 takes it in its first upgrade; kbmin.sh checks the line.

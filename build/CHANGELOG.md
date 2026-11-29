@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-11-29 — the drivers step builds zz9knet (63d1afc1)
+
+make dist's drivers step builds kernel/drivers/zz9knet/module on both lines, beside a4091, z3660scsi, z3660eth and xsurf, and kspace rolls zz9knet30/zz9knet46-1.0.0-1 from it. CI runs zz9knet's host tests (docs/ci.md), and BUILDING.md's drivers row names it. test-dist 135/135.
+
 ## 2026-11-28 — build/pkg ships a recipe's own install scripts (bd981475)
 
 package.sh INSTALL_SCRIPTS names any of preinstall, postinstall, preremove and postremove, each a file of the package directory on an `i` line of the prototype; the driver copies them beside pkginfo and the roll stamps them with the epoch, so two rolls are the same bytes. pkgmeta check refuses request and checkinstall (apkg's pkgadd -n cannot ask), a missing, empty, duplicated or unlisted script, and any other i line; CONFFILES' class scripts go on beside them.
