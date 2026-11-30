@@ -6257,6 +6257,7 @@ def audit_boot_rivals():
 def audit_swap_by_ram():
     head("SR. 1.1 swap by memory: the interview and the driver share swap_by_ram word for word; its default "
          "is 64 MB under 32 MB of memory, 128 MB from it, at most a quarter of the disk, at least MINSWAP; "
+         "a 68030 under 16 MB takes at most 107 MB; "
          "the dialog warns past what the kernel takes; no rc.conf swap_add limits the boot step")
     blk = re.compile(r'(# --- swap by memory \(1\.1\).*?# --- end of swap by memory ---\n)', re.S)
     a = blk.search(open(SETUP, encoding="utf-8").read())
@@ -6267,7 +6268,8 @@ def audit_swap_by_ram():
     (ok if a.group(1) == b.group(1) else fail)("swap_by_ram and kinfo_fast_mb are the same text in setup.sh and install.sh")
     want = {("030", 16, 200): "50 128", ("030", 16, 512): "64 128", ("030", 32, 512): "128 384", ("030", 64, 4000): "128 384",
             ("030", 16, 100): "25 128", ("060", 16, 100): "30 445", ("060", 16, 512): "64 445", ("060", 32, 512): "128 948",
-            ("060", 64, 4000): "128 1955", ("060", 128, 4000): "128 630", ("030", 0, 512): "64 128"}
+            ("060", 64, 4000): "128 1955", ("060", 128, 4000): "128 630", ("030", 0, 512): "64 128",
+            ("030", 8, 512): "64 107", ("030", 8, 200): "50 107", ("030", 15, 4000): "64 107"}
     bad = []
     for (cpu, ram, disk), exp in want.items():
         body = ('INST=/nonexistent\nINSTALL_CPU=%s\nINSTALL_RAM_MB=%s\nMINSWAP=%d\n%s\nswap_by_ram %d\necho "$DEFSWAP $SWAPBOUND"\n'
