@@ -441,6 +441,12 @@ last; a login shell sets
 .B PATH
 again from
 .BR /etc/profile .
+The list is built into the server: after the package is upgraded, a
+server that is already running keeps the old one until it is restarted
+.RB ( "sh /etc/init.d/dropbear stop" ,
+then
+.BR start )
+or the system is rebooted.
 A session also gets
 .B TERM
 when it has a terminal, and:

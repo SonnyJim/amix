@@ -315,7 +315,11 @@ covers the big-endian and 32-bit word paths.
   `/opt/amix/bin`. Until 2026.94-6 the list was
   `/opt/amix/bin:/usr/bin:/usr/ucb` (root: `…:/usr/sbin:/usr/bin:/sbin:/etc`),
   which put the packages' GNU tools first. An interactive login is unchanged:
-  its shell sets PATH from `/etc/profile`.
+  its shell sets PATH from `/etc/profile`. The list is built into the
+  binary, and this system has no re-exec (upstream's is Linux-only), so after
+  an upgrade a server that is already running keeps the old list until
+  `sh /etc/init.d/dropbear stop` and `start`, or a reboot; the package has no
+  install script to do it.
 - **Root logins** are allowed by password and by key, as on the console; an
   empty password is refused. `dropbear_flags=-w` refuses root, `-g` allows root
   by key only. The server does not read `/etc/default/login` (`CONSOLE=`).
