@@ -2,8 +2,7 @@
 NAME=dropbear
 PKG=dropbear
 VERSION=2026.94
-PKGREV=6   # -6: gcc14-cross-amix 9d13dcd (release-1.1): fold-mem-offsets off
-SOURCE_EPOCH=1793520000   # this version's epoch, kept when only the build scripts change
+PKGREV=7   # -7: a remote command's PATH in the stock order, /opt/amix/bin last
 SUMMARY="Dropbear SSH 2026.94"
 DESC="Dropbear 2026.94, a small SSH server and client: dropbear, dbclient, dropbearkey and scp in one binary, with curve25519 and ML-KEM key exchange, ed25519 and RSA keys, chacha20-poly1305 and aes128-ctr. Needs /dev/urandom (the random module)."
 CATEGORY=network
