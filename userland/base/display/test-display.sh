@@ -699,7 +699,12 @@ expect "usage" "usage: xstart" "$o"
 expect "usage: status 2" "rc=2" "$o"
 
 # --- the boot step: off by default, on with start xdm, off by rc.conf
-printf '#!/bin/sh\necho "xstart $*" >> %s/calls\n' "$T" > "$B/xstart"
+# the stand-in xstart answers -n as xstart does: the display manager's line
+{
+	echo '#!/bin/sh'
+	echo 'case $1 in -n) dm=`echo $2 | sed "s/^-//"`; echo "$dm      /opt/dt/bin/$dm -server \\":0 local_uid root /X :0\\""; exit 0 ;; esac'
+	echo "echo \"xstart \$*\" >> $T/calls"
+} > "$B/xstart"
 chmod +x "$B/xstart"
 boot() {
 	: > "$T/calls"
@@ -717,8 +722,11 @@ boot
 expect "boot: start xdm" "xstart -xdm" "$(cat "$T/calls")"
 printf 'card z3660\nstart dtlogin\n' | conf
 : > "$T/rc.conf"
+rm -f "${T:?}/rc.log"
 boot
 expect "boot: start dtlogin" "xstart -dtlogin" "$(cat "$T/calls")"
+expect "boot: the log names the line" 'display: start dtlogin: /opt/dt/bin/dtlogin -server ":0 local_uid root /X :0"' "$(cat "$T/rc.log")"
+same "boot: nothing on the console" "" "$(boot)"
 echo "display=no" > "$T/rc.conf"
 boot
 same "boot: rc.conf display=no" "" "$(cat "$T/calls")"
