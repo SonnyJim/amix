@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-01 — amix-base 1.0-41: xstart says when X needs root (36088af5, cd1ebd2e, 1ea51c75)
+
+With an RTG card present and a user other than root, xstart now stops with the reason: X on the card starts only as root; log in as root and run xstart, and for CDE, as root, xstart -dtlogin or "start dtlogin" in /etc/display. Before, it silently started the native server, whose screen is behind the console. xstart -n says the same and exits 1. A native start now says its screen is behind the console (left Alt-Esc). S95display's log line is fixed: with "start dtlogin" the stock sh printed three errors at every boot and logged nothing; test-lint flags that nested-quote form in every shipped script. xstart(1) covers leaving the login screen. SOURCE_EPOCH is pinned to the build of record (md5 b5e189ec87711506aa0f82568102111d). Tested in emulation on k46 with a ZZ9000.
+
 ## 2026-11-30 — amix-base 1.0-40: /etc/amigaux-release (22e27ad3, 9aee7249)
 
 /etc/amigaux-release names the installed release on one line ("amigaux 1.1.4"), written at package time from media/VERSION, with page amigaux-release(4). Not a conffile, so every release and point release brings a new amix-base revision. interfaces(4) names zzn0, the MNT ZZ9000's Ethernet. SOURCE_EPOCH is pinned to the build of record (md5 460dc011fb9d612a30b14b830ebca50a). An upgrade from 1.0-38 passes on k30 and k46 with the conffiles untouched; the other four base packages keep their published bytes.
