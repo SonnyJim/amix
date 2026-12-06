@@ -91,9 +91,13 @@ cat > "$T/bin/sed" <<EOF
 #!/bin/sh
 for a; do l=\$a; done
 [ -f "\$l" ] && exec $REALSED "\$@"
-cat > $T/sed.in
-[ -n "\`tail -c 1 $T/sed.in\`" ] && { $REALSED '\$d' $T/sed.in > $T/sed.cut; mv "${T:?}/sed.cut" "${T:?}/sed.in"; }
-exec $REALSED "\$@" $T/sed.in
+# each call its own input file: two seds in one pipeline run at once
+i=$T/sed.in.\$\$
+cat > "\$i"
+[ -n "\`tail -c 1 "\$i"\`" ] && { $REALSED '\$d' "\$i" > "\$i.cut"; mv "\$i.cut" "\$i"; }
+$REALSED "\$@" "\$i"; s=\$?
+rm -f "\$i"
+exit \$s
 EOF
 # uname -a: the kernel's build id names its CPU; $T/uname, else a 68030's
 cat > "$T/bin/uname" <<EOF
