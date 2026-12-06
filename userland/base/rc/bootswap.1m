@@ -210,12 +210,12 @@ swap -a /SWAPFILE 131072 131072
 The whole file as one area
 .RB ( "swap \-a /SWAPFILE 0 262144" ,
 as earlier versions of this page printed it) is refused straight after the
-write on a 16 MB machine, and on a 68030 kernel on a 64 MB one too
+write by a 68030 kernel on a 16 MB machine
 .RB ( "SC_ADD failed" ,
 .BR "swap: Not enough space" ):
 the kernel needs the area's array in free memory, and the file's pages have
 taken it.
-On an idle machine with memory free it can be taken.
+With more memory free, or on a 68040 or 68060 kernel, it can be taken.
 What
 .B "swap \-a"
 adds lasts only until the next reboot; the swap step makes it last.
