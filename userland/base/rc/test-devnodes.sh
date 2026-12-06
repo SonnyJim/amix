@@ -41,12 +41,18 @@ chmod +x "$T/bin/mkdir"
 # mknod: record the call, make a plain file (a real node needs root)
 printf '#!/bin/sh\necho "$*" >> "%s/mknod.log"\n: > "$1"\n' "$T" > "$T/bin/mknod"
 # ls -ld <path> ...: the nodes "there" are the lines of $T/nodes
-# ("<path> <type> <major> <minor>"); any other path is absent
+# ("<path> <type> <major> <minor>"); any other path under the root is absent,
+# and one outside it (the database) is the real ls's
 cat > "$T/bin/ls" <<EOF
 #!/bin/sh
+o=\$1
 shift
 for p
 do
+	case "\$p" in
+	"$R"/*) ;;
+	*) $(command -v ls) "\$o" "\$p"; continue ;;
+	esac
 	l=\`grep "^\$p " "$T/nodes"\`
 	if [ -n "\$l" ]
 	then
@@ -61,12 +67,13 @@ chmod +x "$T/bin/"*
 
 db() { cat > "$T/contents"; }
 there() { cat > "$T/nodes"; }
-run() { # run <kbootset>: the step, its log in rc.log
+run() { # run <kbootset> [<script>]: the step (by hand, unless rc2's link is
+	# given), its log in rc.log
 	: > "$T/rc.log"
 	: > "$T/mknod.log"
 	env RC_SUBR="$here/rc.subr" RC_LOG="$T/rc.log" RC_KBOOTSET="$1" \
-	    DEVNODES_DB="$T/contents" DEVNODES_ROOT="$R" PATH="$T/bin:$PATH" \
-	    $SH "$here/devnodes" start 2>&1
+	    DEVNODES_DB="$T/contents" DEVNODES_ROOT="$R" DEVNODES_STAMP="$T/stamp" \
+	    PATH="$T/bin:$PATH" $SH "${2:-$here/devnodes}" start 2>&1
 }
 K=$T/bin/kbootset
 
@@ -248,7 +255,8 @@ broken() { # broken: the step with ls or xargs replaced, its status last
 	: > "$T/rc.log"
 	: > "$T/mknod.log"
 	env RC_SUBR="$here/rc.subr" RC_LOG="$T/rc.log" RC_KBOOTSET="$K" \
-	    DEVNODES_DB="$T/contents" DEVNODES_ROOT="$R" PATH="$T/bad:$T/bin:$PATH" \
+	    DEVNODES_DB="$T/contents" DEVNODES_ROOT="$R" DEVNODES_STAMP="$T/stamp" \
+	    PATH="$T/bad:$T/bin:$PATH" \
 	    $SH "$here/devnodes" start 2>&1
 	echo "status $?"
 }
@@ -291,6 +299,93 @@ run "$K" > /dev/null
 same "none there: all made" "$R/dev/zero c 3 3
 $R/dev/syscon c 0 0
 $R/dev/zen0 c 51 0" "$(cat "$T/mknod.log")"
+
+# the stamp: a full pass with nothing failed writes the database's inode and
+# size
+# and the module records; at boot (run as rc2's S20devnodes) while that line
+# holds, only the module records are looked at
+mkdir -p "$T/rc2.d"
+cp "$here/devnodes" "$T/rc2.d/S20devnodes"
+ident() { set -- $(ls -li "$T/contents"); echo "$1 $6"; }
+B=$T/rc2.d/S20devnodes
+rm -f "${T:?}/stamp"
+db <<'EOF'
+/dev/null c none 2 2 0666 root sys core
+/dev/zen0 c z3660eth 51 0 0600 root sys zethdrv
+/dev/ram0 b ramdisk 20 0 0600 root sys ramdisk
+EOF
+there <<EOF
+$R/dev/null c 2 2
+$R/dev/zen0 c 51 0
+$R/dev/ram0 b 20 0
+EOF
+run "$K" "$B" > /dev/null
+same "stamp: written by the boot's full pass" "$(ident)
+/dev/zen0 c z3660eth 51 0 0600 root sys
+/dev/ram0 b ramdisk 20 0 0600 root sys" "$(cat "$T/stamp")"
+expect "stamp: the full pass said" "devnodes: all recorded nodes as recorded" "$(cat "$T/rc.log")"
+# the next boot, the database unchanged: a stock node gone is not looked at,
+# a module node gone is made
+there <<EOF
+$R/dev/ram0 b 20 0
+EOF
+run "$K" "$B" > /dev/null
+same "quick: only the module node made" "$R/dev/zen0 c 51 0" "$(cat "$T/mknod.log")"
+expect "quick: counted" "devnodes: 1 node(s) made, 0 failed" "$(cat "$T/rc.log")"
+there <<EOF
+$R/dev/zen0 c 51 0
+$R/dev/ram0 b 20 0
+EOF
+run "$K" "$B" > /dev/null
+same "quick: nothing to do, said" "devnodes: module nodes as recorded; the database as at the last full pass" "$(grep ' devnodes: ' "$T/rc.log" | sed 's/^[^ ]* [^ ]* //')"
+same "quick: nothing made" "" "$(cat "$T/mknod.log")"
+# by hand: always the full pass, so the stock node is made
+run "$K" > /dev/null
+same "by hand: the full pass makes the stock node" "$R/dev/null c 2 2" "$(cat "$T/mknod.log")"
+# a package change rewrites the database: the next boot's pass is full again
+there <<EOF
+$R/dev/zen0 c 51 0
+$R/dev/ram0 b 20 0
+EOF
+echo "/etc/added f none 0644 root sys 1 1 1 added" >> "$T/contents"
+run "$K" "$B" > /dev/null
+same "database changed: full pass" "$R/dev/null c 2 2" "$(cat "$T/mknod.log")"
+same "database changed: stamp renewed" "$(ident)" "$(sed -n 1p "$T/stamp")"
+# its time moved (the clock set back or forward), the same file: still short
+there <<EOF
+$R/dev/zen0 c 51 0
+$R/dev/ram0 b 20 0
+EOF
+touch -t 202001010000 "$T/contents"
+run "$K" "$B" > /dev/null
+same "time moved: still the short pass" "" "$(cat "$T/mknod.log")"
+# renamed into place, the same size (as pkgadd writes it): the full pass
+cp "$T/contents" "$T/contents.new"
+mv "$T/contents.new" "$T/contents"
+run "$K" "$B" > /dev/null
+same "a new file, the same size: full pass" "$R/dev/null c 2 2" "$(cat "$T/mknod.log")"
+# a full pass with a failure leaves no stamp, so the next boot is full
+there <<EOF
+$R/dev/zen0 c 51 0
+$R/dev/ram0 b 20 0
+EOF
+printf '#!/bin/sh\necho "$*" >> "%s/mknod.log"\nexit 1\n' "$T" > "$T/bad/mknod"
+chmod +x "$T/bad/mknod"
+o=$(broken)
+expect "failed: counted" "0 node(s) made, 1 failed" "$(cat "$T/rc.log")"
+[ -f "$T/stamp" ] && bad "failed: the stamp is left" || ok
+rm -f "${T:?}/bad/mknod"
+# no module records: the quick pass has nothing to look at, and says so
+db <<'EOF'
+/dev/null c none 2 2 0666 root sys core
+EOF
+there <<EOF
+$R/dev/null c 2 2
+EOF
+run "$K" "$B" > /dev/null
+same "stock only: the stamp is the line alone" "$(ident)" "$(cat "$T/stamp")"
+run "$K" "$B" > /dev/null
+same "stock only: quick, said" "devnodes: database as at the last full pass, no module nodes" "$(grep ' devnodes: ' "$T/rc.log" | sed 's/^[^ ]* [^ ]* //')"
 
 # stop does nothing; anything else is a usage error
 same "stop" "0" "$(env RC_SUBR="$here/rc.subr" $SH "$here/devnodes" stop; echo $?)"
