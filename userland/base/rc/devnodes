@@ -66,6 +66,7 @@ todo=`
 	$0 == "===" { ls = 1; next }
 	!ls { rec[$1] = $0; n[++k] = $1; next }
 	{
+		nl++
 		t = substr($1, 1, 1)
 		if ($5 ~ /,$/) { ma = substr($5, 1, length($5) - 1); mi = $6; p = $NF }
 		else { split($5, a, ","); ma = a[1]; mi = a[2]; p = $NF }
@@ -73,6 +74,7 @@ todo=`
 		have[p] = t " " ma " " mi
 	}
 	END {
+		if (k > 0 && !nl) print "unlisted"
 		for (i = 1; i <= k; i++) {
 			p = n[i]; split(rec[p], f, " ")
 			if (!(p in have)) print "missing", rec[p]
@@ -80,7 +82,27 @@ todo=`
 		}
 	}' root="$DEVNODES_ROOT"
 `
-[ -n "$todo" ] || exit 0
+if [ -z "$todo" ]
+then
+	rc_log devnodes "all recorded nodes as recorded"
+	exit 0
+fi
+# no node listed at all: when a recorded one is there after all, ls or xargs
+# failed (this xargs takes 470 bytes a line at most), and nothing is touched
+case "$todo" in
+unlisted*)
+	for p in `echo "$todo" | awk 'NR > 1 { print $2 }'`
+	do
+		if [ -c "$DEVNODES_ROOT$p" ] || [ -b "$DEVNODES_ROOT$p" ]
+		then
+			echo "devnodes: no recorded node could be listed, yet $p is there; nothing changed" >&2
+			rc_log devnodes "no recorded node could be listed (ls or xargs failed), yet $p is there; nothing changed"
+			exit 1
+		fi
+	done
+	todo=`echo "$todo" | sed 1d`
+	;;
+esac
 
 made=0
 bad=0
@@ -92,8 +114,6 @@ do
 	set -- $l
 	# $1 why, $2 path, $3 type, $4 class, $5 major, $6 minor, $7 mode, $8 owner, $9 group
 	n=$DEVNODES_ROOT$2
-	d=`dirname "$n"`
-	[ -d "$d" ] || mkdir -p "$d"
 	if [ $4 = none ]
 	then
 		if [ $1 = differs ]
@@ -103,6 +123,21 @@ do
 '
 			continue
 		fi
+		# not listed, yet a device is there (a listing cut short): left,
+		# never removed; a module's node rc_mknod looks at again itself
+		if [ -c "$n" ] || [ -b "$n" ]
+		then
+			rc_log devnodes "$2 is there but was not listed; left"
+			bad=`expr $bad + 1`
+			IFS='
+'
+			continue
+		fi
+	fi
+	d=`dirname "$n"`
+	[ -d "$d" ] || mkdir -p "$d"
+	if [ $4 = none ]
+	then
 		rm -f "${n:?}"
 		if mknod "$n" $3 $5 $6 && chmod $7 "$n"
 		then

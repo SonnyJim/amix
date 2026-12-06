@@ -89,7 +89,7 @@ EOF
 o=$(run "$K")
 same "all there: no output" "" "$o"
 same "all there: nothing made" "" "$(cat "$T/mknod.log")"
-same "all there: nothing logged" "" "$(cat "$T/rc.log")"
+same "all there: only the end logged" "devnodes: all recorded nodes as recorded" "$(sed 's/^[^ ]* [^ ]* //' "$T/rc.log")"
 
 # a stock node missing: its record's major, minor and mode; its directory made
 there <<EOF
@@ -201,7 +201,7 @@ $R/dev/zen0 c 51 0
 $R/dev/q0 c 0 1
 EOF
 run "$K" > /dev/null
-same "?: matches 0, nothing made" "" "$(cat "$T/mknod.log")$(cat "$T/rc.log")"
+same "?: matches 0, nothing made" "devnodes: all recorded nodes as recorded" "$(cat "$T/mknod.log")$(sed 's/^[^ ]* [^ ]* //' "$T/rc.log")"
 there < /dev/null
 run "$K" > /dev/null
 same "?: missing ones made with 0" "$R/dev/zen0 c 51 0
@@ -225,6 +225,72 @@ db <<'EOF'
 EOF
 o=$(run "$K")
 same "no device records" "" "$o$(cat "$T/mknod.log")$(cat "$T/rc.log")"
+
+# the listing failing: /dev/zero and the console are there (links to the
+# host's own devices, which [ -c ] sees), the listing says nothing of them.
+# The step changes nothing and says so; a listing cut short leaves a node
+# that is there
+db <<'EOF'
+/dev/zero c none 3 3 0666 root sys core
+/dev/syscon c none 0 0 0622 root sys core
+/dev/zen0 c z3660eth 51 0 0600 root sys zethdrv
+EOF
+there <<EOF
+$R/dev/zero c 3 3
+$R/dev/syscon c 0 0
+$R/dev/zen0 c 51 0
+EOF
+rm -f "${R:?}/dev/zero" "${R:?}/dev/syscon"
+ln -s /dev/zero "$R/dev/zero"
+ln -s /dev/null "$R/dev/syscon"
+mkdir -p "$T/bad"
+broken() { # broken: the step with ls or xargs replaced, its status last
+	: > "$T/rc.log"
+	: > "$T/mknod.log"
+	env RC_SUBR="$here/rc.subr" RC_LOG="$T/rc.log" RC_KBOOTSET="$K" \
+	    DEVNODES_DB="$T/contents" DEVNODES_ROOT="$R" PATH="$T/bad:$T/bin:$PATH" \
+	    $SH "$here/devnodes" start 2>&1
+	echo "status $?"
+}
+untouched() { # untouched <case>: no node made, removed or made again
+	same "$1: nothing made" "" "$(cat "$T/mknod.log")"
+	[ -h "$R/dev/zero" ] && [ -c "$R/dev/zero" ] && ok || bad "$1: /dev/zero touched"
+	[ -h "$R/dev/syscon" ] && [ -c "$R/dev/syscon" ] && ok || bad "$1: the console touched"
+}
+printf '#!/bin/sh\nshift\nfor p; do echo "$p: cannot access" >&2; done\nexit 2\n' > "$T/bad/ls"
+chmod +x "$T/bad/ls"
+o=$(broken)
+expect "ls fails: said" "no recorded node could be listed, yet /dev/zero is there; nothing changed" "$o"
+expect "ls fails: status 1" "status 1" "$o"
+expect "ls fails: logged" "(ls or xargs failed), yet /dev/zero is there; nothing changed" "$(cat "$T/rc.log")"
+untouched "ls fails"
+printf '#!/bin/sh\nexit 0\n' > "$T/bad/ls"
+o=$(broken)
+expect "ls prints nothing: said" "nothing changed" "$o"
+untouched "ls prints nothing"
+rm -f "${T:?}/bad/ls"
+printf '#!/bin/sh\necho "xargs: 0 < max-cmd-line-size <= 470: -s" >&2\nexit 1\n' > "$T/bad/xargs"
+chmod +x "$T/bad/xargs"
+o=$(broken)
+expect "xargs over its limit: said" "nothing changed" "$o"
+untouched "xargs over its limit"
+rm -f "${T:?}/bad/xargs"
+# cut short: the listing has zen0 only; zero and syscon are left, not made
+there <<EOF
+$R/dev/zen0 c 51 0
+EOF
+o=$(broken)
+expect "cut short: zero left" "devnodes: /dev/zero is there but was not listed; left" "$(cat "$T/rc.log")"
+expect "cut short: console left" "devnodes: /dev/syscon is there but was not listed; left" "$(cat "$T/rc.log")"
+expect "cut short: counted" "0 node(s) made, 2 failed" "$(cat "$T/rc.log")"
+untouched "cut short"
+# all of them truly missing (nothing there, nothing listed): made, as before
+rm -f "${R:?}/dev/zero" "${R:?}/dev/syscon"
+there < /dev/null
+run "$K" > /dev/null
+same "none there: all made" "$R/dev/zero c 3 3
+$R/dev/syscon c 0 0
+$R/dev/zen0 c 51 0" "$(cat "$T/mknod.log")"
 
 # stop does nothing; anything else is a usage error
 same "stop" "0" "$(env RC_SUBR="$here/rc.subr" $SH "$here/devnodes" stop; echo $?)"

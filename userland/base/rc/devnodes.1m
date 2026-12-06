@@ -1,4 +1,4 @@
-.TH DEVNODES 1M "6 November 2026" "amix-base"
+.TH DEVNODES 1M "6 December 2026" "amix-base"
 .SH NAME
 devnodes \- re-create missing device nodes at boot
 .SH SYNOPSIS
@@ -42,13 +42,23 @@ kernel), the record's major is used.
 .PP
 A stock node that is there but differs from its record is left as it is,
 and reported.
+A stock node the listing leaves out but that is there as a device is
+never removed: it is left and reported, and counted as failed.
+When no recorded node is listed at all, yet one of them is there, the
+listing failed
+.RB ( ls
+or
+.B xargs
+could not run), and nothing is changed: the step says so on the console
+and in the log, and exits 1.
 Nodes made outside the packages, such as the disk nodes
 .B kbootset nodes
 makes, are not looked at.
 .PP
 Each node made and each one left is written to
 .BR /var/adm/rc.log ,
-with a count at the end; a boot with nothing to do writes nothing.
+with a count at the end; a boot with nothing to do writes one line that
+says so.
 .SH FILES
 .TP
 .B /var/sadm/install/contents
