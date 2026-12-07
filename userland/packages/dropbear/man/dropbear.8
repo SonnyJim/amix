@@ -476,6 +476,9 @@ When the server cannot give a session one, the client reports that the
 pty request failed, and the shell or command runs without a pty, as with
 .BR "ssh \-T" :
 no job control and no line editing.
+OpenSSH's client goes on only when it asked for the pty itself: with
+.B "ssh \-t"
+it closes the session instead.
 The server logs the cause, with the facility
 .BR auth ,
 in
@@ -492,21 +495,25 @@ lists the sessions that hold them.
 .B /dev/ptmx
 is missing.
 .TP
-.B "grantpt: Invalid argument"
-The
-.B /dev/pts
-nodes are missing.
-.TP
-.B "grantpt: No such file or directory"
+.B "grantpt: /usr/lib/pt_chmod: No such file or directory"
+followed by
+.BR "grantpt: /usr/lib/pt_chmod failed" :
 .B /usr/lib/pt_chmod
 is missing.
+.TP
+.B "grantpt: /usr/lib/pt_chmod failed"
+alone:
+.B pt_chmod
+could not set the pty up, which means the
+.B /dev/pts
+nodes are missing.
 .PP
 A missing
 .B /dev/ptmx
 or
 .BI /dev/pts/ N
 is made again from its package record by
-.BR "/etc/init.d/devnodes start" ,
+.BR "sh /etc/init.d/devnodes start" ,
 as root; see
 .BR devnodes (1M).
 .SH NOTES

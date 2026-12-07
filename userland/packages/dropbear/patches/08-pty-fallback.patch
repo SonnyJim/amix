@@ -7,11 +7,13 @@ it open, holding one of the system's ptys for the connection's life) and
 no longer copies a NULL ptsname.  SVR4's grantpt forks and execs
 /usr/lib/pt_chmod; when the exec fails its child returns from grantpt,
 so a second server process went on with the same connection: that copy
-now exits at once.
+now logs why the exec failed and exits at once.  When pt_chmod runs and
+fails, grantpt leaves errno as it was, so that failure is logged by name
+instead of with a stale error.
 
 diff -ru a/src/sshpty.c b/src/sshpty.c
 --- a/src/sshpty.c	2026-12-07 12:21:13.102808878 +0200
-+++ b/src/sshpty.c	2026-12-07 12:21:24.350091074 +0200
++++ b/src/sshpty.c	2026-12-07 12:53:40.987069094 +0200
 @@ -100,6 +100,7 @@
  	 */
  	int ptm;
@@ -20,20 +22,31 @@ diff -ru a/src/sshpty.c b/src/sshpty.c
  
  	ptm = open("/dev/ptmx", O_RDWR | O_NOCTTY);
  	if (ptm < 0) {
-@@ -107,32 +108,43 @@
+@@ -107,32 +108,52 @@
  				"pty_allocate: /dev/ptmx: %.100s", strerror(errno));
  		return 0;
  	}
 +	/* SVR4's grantpt forks and execs /usr/lib/pt_chmod; when the exec
 +	 * fails, the forked copy returns here as a second server process on
-+	 * the same connection: it must end at once */
++	 * the same connection: it must end at once.  When pt_chmod runs and
++	 * fails, grantpt leaves errno as it was. */
 +	self = getpid();
++	errno = 0;
  	if (grantpt(ptm) < 0) {
+-		dropbear_log(LOG_WARNING,
+-				"grantpt: %.100s", strerror(errno));
 +		if (getpid() != self) {
++			dropbear_log(LOG_WARNING,
++					"grantpt: /usr/lib/pt_chmod: %.100s", strerror(errno));
 +			_exit(1);
 +		}
- 		dropbear_log(LOG_WARNING,
- 				"grantpt: %.100s", strerror(errno));
++		if (errno != 0) {
++			dropbear_log(LOG_WARNING,
++					"grantpt: %.100s", strerror(errno));
++		} else {
++			dropbear_log(LOG_WARNING,
++					"grantpt: /usr/lib/pt_chmod failed");
++		}
 +		close(ptm);
  		return 0;
  	}
