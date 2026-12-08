@@ -183,9 +183,10 @@ pkg_settle(int a_fd, char *a_path)
 /*
  * the same for a file by name, for files another program wrote (a class
  * action script's cp): opened for writing without truncation, settled,
- * closed, its access and modification times put back.  A file that
- * cannot be opened (not there, a running program's text) is left as it
- * is: 0 / -1 as pkg_settle, 1 when not opened.
+ * its access and modification times put back, fsynced again so the inode
+ * goes out with them, closed.  A file that cannot be opened (not there, a
+ * running program's text) is left as it is: 0 / -1 as pkg_settle, 1 when
+ * not opened.
  */
 int
 pkg_fsync_path(char *a_path)
@@ -200,10 +201,13 @@ pkg_fsync_path(char *a_path)
 		return (1);
 	r = pkg_settle(fd, a_path);
 	lerrno = errno;
-	(void) close(fd);
 	ut.actime = st.st_atime;
 	ut.modtime = st.st_mtime;
-	(void) utime(a_path, &ut);
+	if (utime(a_path, &ut) == 0 && r == 0) {
+		r = pkg_fsync(fd);
+		lerrno = errno;
+	}
+	(void) close(fd);
 	errno = lerrno;
 	return (r);
 }

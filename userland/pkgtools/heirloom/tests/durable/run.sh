@@ -17,6 +17,8 @@
 #   - a laid file past 12 blocks has its last block freed and written
 #     again with O_SYNC before the rename, one past the single indirect
 #     block is O_SYNC from the start; the bytes stay the same,
+#   - a laid file's times are set on the temporary and fsynced with it
+#     before the rename (a cut between the two kept the write's time),
 #   - t.contents (past 12 blocks here) is settled the same way,
 #   - t.contents is fsynced before it is renamed over contents,
 #   - the installed pkginfo is fsynced,
@@ -62,7 +64,7 @@ done
 run() {	# LOG CMD...: the command under strace, fsync/rename/open with fd paths
 	local log=$1; shift
 	fakeroot strace -f -y -qq -s 512 -o "$R/$log" \
-		-e trace=fsync,fdatasync,rename,renameat,renameat2,sync,execve,fcntl,ftruncate "$@" \
+		-e trace=fsync,fdatasync,rename,renameat,renameat2,sync,execve,fcntl,ftruncate,utime,utimes,utimensat "$@" \
 		< /dev/null > "$R/$log.out" 2>&1 || { cat "$R/$log.out"; fail "$* rc=$?"; }
 }
 run add1 "$BIN/pkgadd" -R "$R" -n -a "$R/admin" -d "$R/spool1" DURTOY
@@ -92,6 +94,11 @@ ol="$(grep -n "fcntl([0-9]*<$tmp>, F_SETFL, [^)]*O_SYNC" "$R/add2" | head -1 | c
 rl="$(grep -n "rename.*\"$tmp\"" "$R/add2" | head -1 | cut -d: -f1)"
 [ -n "$tl" ] || fail "add2: big.bin's last block not freed"
 [ -n "$ol" ] && [ "$tl" -lt "$ol" ] && [ "$ol" -lt "$rl" ] || fail "add2: big.bin not rewritten O_SYNC before its rename"
+# its times: set on the temporary, then an fsync, then the rename
+ul="$(grep -n "utim[a-z]*(.*\"$tmp\"" "$R/add2" | head -1 | cut -d: -f1)"
+[ -n "$ul" ] && [ "$ul" -lt "$rl" ] || fail "add2: big.bin's times not set before its rename"
+fl="$(grep -n "fsync([0-9]*<$tmp>" "$R/add2" | tail -1 | cut -d: -f1)"
+[ "$fl" -gt "$ul" ] && [ "$fl" -lt "$rl" ] || fail "add2: big.bin's inode not fsynced after its times"
 # past the single indirect block: O_SYNC before any of it is settled, no free
 tmp="$(tmpof huge.bin)"; [ -n "$tmp" ] || fail "add2: no temporary renamed over huge.bin"
 grep -q "fcntl([0-9]*<$tmp>, F_SETFL, [^)]*O_SYNC" "$R/add2" || fail "add2: huge.bin not O_SYNC"

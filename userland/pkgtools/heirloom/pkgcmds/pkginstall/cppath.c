@@ -240,8 +240,14 @@ cppath(int a_ctrl, char *a_srcPath, char *a_dstPath, mode_t a_mode)
 	/*
 	 * AMIX PORT: the data on the disk before the rename commits it:
 	 * pkg_settle() after the copy, O_SYNC from the start for a file too
-	 * large for it (pkgsync.c)
+	 * large for it (pkgsync.c).  The times are set on the temporary and
+	 * its inode written with them before the rename: set after it, a cut
+	 * left the new bytes with the time of the write, which a later
+	 * pkgadd over the same bytes does not put right.
 	 */
+
+	times.actime = srcStatbuf.st_atime;
+	times.modtime = srcStatbuf.st_mtime;
 
 	status = pkg_osync_big(dstFd, (long)srcStatbuf.st_size);
 	if (status == 0) {
@@ -249,8 +255,10 @@ cppath(int a_ctrl, char *a_srcPath, char *a_dstPath, mode_t a_mode)
 			&srcStatbuf, 0);
 	}
 
-	if (status == 0 && pkg_settle(dstFd,
-	    linknam ? linknam : a_dstPath) != 0) {
+	if (status == 0 && (pkg_settle(dstFd,
+	    linknam ? linknam : a_dstPath) != 0 ||
+	    utime(linknam ? linknam : a_dstPath, &times) != 0 ||
+	    pkg_fsync(dstFd) != 0)) {
 		progerr(ERR_OUTPUT_WRITING, a_dstPath, errno, strerror(errno));
 		(void) close(srcFd);
 		(void) close(dstFd);
