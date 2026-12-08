@@ -639,7 +639,7 @@ char *conf_adminfile(const struct conf *cf, int overwrite)
     fprintf(out, "instance=%s\n", overwrite ? "overwrite" : "quit");
 
     /* a file used as it is once it exists: on the disk before that */
-    if (sync_stream(out) != 0) {
+    if (sync_stream(out, path) != 0) {
         fclose(out);
         warnx2("error writing admin file %s", path);
         free(path);

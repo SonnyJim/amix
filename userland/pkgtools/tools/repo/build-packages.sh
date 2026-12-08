@@ -126,8 +126,10 @@ PKGTRANS="$HOSTBIN/pkgtrans"
 # 0.3.18 (2026-11-30): a kernel-space entry's #kdesc line (C2-2 v9) is its
 # description in info, list and search.
 # 0.3.18.1 (2026-12-08): what apkg writes (the journal, a downloaded or
-# copied package, the catalog, conffile and kernel-space records) is fsynced
-# before it is renamed into place; a pkgadd that crashes while it lays
+# copied package, the catalog, conffile and kernel-space records) is on the
+# disk before it is renamed into place (fsync, and for a file past its
+# direct blocks the last block rewritten O_SYNC, or O_SYNC throughout past
+# the single indirect block); a pkgadd that crashes while it lays
 # APKGENG hands the engine to the stock /usr/sbin/pkgadd.  1.1's line: the
 # development line carries the same change under its own number.
 VER_APKG="0.3.18.1"
@@ -181,10 +183,12 @@ VER_APKG="0.3.18.1"
 # package as it is, without parsing it: a removal no longer costs a full parse
 # and rewrite of every line, twice.  1.12.10 stays what it is.
 # 1.12.12 (2026-12-08) -- what the engine writes is on the disk before it is
-# committed: every laid file, t.contents and the /var/sadm/pkg copies are
-# fsynced before their rename or close, and the files a class action script
-# laid once it returns, so a power cut after an install or removal leaves
-# each file old or new, never new names over unwritten blocks.
+# committed: every laid file, t.contents and the /var/sadm/pkg copies before
+# their rename or close, and the files a class action script laid once it
+# returns (fsync; past the direct blocks the last block freed and rewritten
+# O_SYNC, so the indirect block fsync leaves behind is written too), so a
+# power cut after an install or removal leaves each file old or new, never
+# new names over unwritten blocks.
 VER_ENG="1.12.12"
 # EPOCH_APKG, EPOCH_ENG: each version's own epoch: every
 # time stamp of its datastream, through the engine's SOURCE_DATE_EPOCH roll

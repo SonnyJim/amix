@@ -984,7 +984,7 @@ int kpkg_write_record_fields(const struct conf *cf,
         free(full);
         fprintf(fp, "file %s %ld %s\n", c.paths[i], sz, hex);
     }
-    if (rc == EX_OK && sync_stream(fp) != 0) {
+    if (rc == EX_OK && sync_stream(fp, tmp) != 0) {
         warnx2("error writing %s", tmp);
         rc = EX_USAGE;
     }
