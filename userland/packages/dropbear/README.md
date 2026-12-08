@@ -396,6 +396,19 @@ covers the big-endian and 32-bit word paths.
 
 ## Acceptance
 
+**Emulator, 2026-12-08, 2026.94-10: PASS.** `dropbear-2026.94-10.pkg`,
+413184 bytes, md5 `790ec18ac2430fefcb45a8f9b1b94366`, sha256 `5345f520…d833`
+(two rolls identical). The binary is 280430+3816+9500 bytes (text+data+bss).
+Kernel: the released kern30m -78 (68030), the 1.1.4 image after its first
+boot; `apkg upgrade` to 2026.94-9, then to this package:
+
+- **A short command on a pty** (`ssh -tt host 'echo …; tty; who | wc -l'`),
+  20 times as root: on 2026.94-9, 3 of 20 ended with the exit status and no
+  output; on 2026.94-10, 0 of 20, and 0 of 5 as a new user.
+- **`tests/smoke.sh` with `tests/host.sh`** on 2026.94-10, the server
+  stopped as a fresh install has it: box 25 ok, host 23 ok, no FAIL. No
+  "Un-licensed" line.
+
 **Emulator, 2026-12-08, 2026.94-9: PASS.** `dropbear-2026.94-9.pkg`, 412672
 bytes, md5 `d57b41f4304c68d16510908e217fc01a`, sha256 `22b53da6…2b53`
 (two rolls identical). The binary is 280402+3816+9500 bytes (text+data+bss;
