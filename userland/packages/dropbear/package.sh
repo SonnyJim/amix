@@ -3,6 +3,7 @@ NAME=dropbear
 PKG=dropbear
 VERSION=2026.94
 PKGREV=11   # -11: dbclient's stdin may be /dev/null
+SOURCE_EPOCH=1796741855   # the -11 build of record (65f367f9), kept when only docs or build scripts change
 SUMMARY="Dropbear SSH 2026.94"
 DESC="Dropbear 2026.94, a small SSH server and client: dropbear, dbclient, dropbearkey and scp in one binary, with curve25519 and ML-KEM key exchange, ed25519 and RSA keys, chacha20-poly1305 and aes128-ctr. Needs /dev/urandom (the random module)."
 CATEGORY=network
