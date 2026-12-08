@@ -395,6 +395,38 @@ covers the big-endian and 32-bit word paths.
 
 ## Acceptance
 
+**Emulator, 2026-12-08, 2026.94-9: PASS.** `dropbear-2026.94-9.pkg`, 412672
+bytes, md5 `d57b41f4304c68d16510908e217fc01a`, sha256 `22b53da6…2b53`
+(two rolls identical). The binary is 280402+3816+9500 bytes (text+data+bss;
+2026.94-8: 280172+3808+9500). Kernels: the released kern30m -78 (68030) and
+kern46m -57 (68060), the 1.1.4 images after their first boot, with a user
+other than root added; then `apkg upgrade` from a repository that is the
+public 1.1 one with this package in it (amix-base, kbootset and syslog came
+with it):
+
+- **Before, on 2026.94-7:** the user's login at a terminal ended at once
+  ("Un-licensed user attempted to fork" on the console); `ssh -T`, a command
+  and `scp` worked. On the 68030, after the page cache was filled with large
+  reads, 3 of 3 root logins had no pty ("grantpt: Interrupted system call").
+- **The upgrade** ran as root in an ssh session with a pty: the postinstall
+  restarted the server, the session stayed and went on working, and the next
+  logins reached the new server; nothing was done by hand, no reboot.
+- **After, both kernels:** root and the user at a terminal, 5 logins each,
+  each with a pty and a fork; `scp` both ways as each; a command, `ssh -T`
+  and a key login as the user. Page cache filled before each login: 10 of 10
+  with a pty on each kernel. No new "Un-licensed" line. With `pt_chmod` or
+  `/dev/ptmx` moved away, the session ran without a pty, as in 2026.94-8.
+  After a reboot the same logins, also on a cold cache.
+- **The postinstall's cases** (68030): a stopped server stays stopped;
+  `dropbear=no` leaves a running server alone; a restart that fails says so
+  and the install succeeds; a running server is restarted.
+- **`tests/smoke.sh` with `tests/host.sh`**, with their new user, on a box
+  after the upgrade with the server stopped, as a fresh install has it:
+  68060 box 25 ok, host 23 ok; 68030 box 25 ok, host 22 ok and 1 FAIL:
+  the new user's first login (by key, on a pty) ended with no output, the
+  other four forked. The same loss of a first login comes on 2026.94-7
+  (the first root login after a boot); it is not from this version.
+
 **Emulator, 2026-11-03: PASS.** `tests/smoke.sh` on the box with
 `tests/host.sh` on the host (OpenSSH 10.2 client and server), on two emulated
 A4000s with a Z3660 (Amiberry; the emulator's timings are not the
