@@ -1,6 +1,6 @@
 .\" apkg.1 - manual page for apkg, the Amix remote package client.
 .\" Copyright (c) 2026 Jussi Alanärä.  MIT license - see LICENSE.
-.TH APKG 1 "November 2026" "apkg 0.3.18" "Amix User Commands"
+.TH APKG 1 "December 2026" "apkg 0.3.18.1" "Amix User Commands"
 .SH NAME
 apkg \- remote package client for Amiga Unix (SVR4)
 .SH SYNOPSIS
@@ -1056,7 +1056,10 @@ pkgadd binary (default
 .BR /usr/apkg/bin/pkgadd ;
 falls back to
 .B /usr/sbin/pkgadd
-when the default is missing).  The stock
+when the default is missing, and for the engine package APKGENG when the
+pkgadd crashes while it installs it: a power cut during an engine update
+can leave the engine unable to run, and the stock pkgadd then lays it
+again; apkg says so in one line).  The stock
 .B /usr/sbin/pkgadd
 refuses any package whose
 .B pkginfo

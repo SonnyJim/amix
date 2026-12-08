@@ -39,6 +39,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <errno.h>
 #include <unistd.h>
 
 #include "apkg.h"
@@ -204,13 +205,30 @@ int txn_save(const struct conf *cf, const struct txn *t)
                 p->kline, p->kabi, p->pin, p->loaderv, p->sha256,
                 p->source, p->reckey);
     }
-    if (fclose(fp) != 0 || rename(tmp, cf->txnfile) != 0) {
+    i = sync_stream(fp);
+    if (fclose(fp) != 0 || i != 0 || rename(tmp, cf->txnfile) != 0) {
         warnx2("cannot write the journal %s", cf->txnfile);
         unlink(tmp);
         free(tmp);
         return -1;
     }
     free(tmp);
+    return 0;
+}
+
+/* The Amix ufs writes a create, a rename and the inode with its size at
+ * once and file data up to v_autoup (60) s later, so a power cut after a
+ * rename can leave the new name over blocks that were never written.  Every
+ * file apkg commits by a rename (the journal, the cache, the catalog, the
+ * conffile and kernel-space records) goes through this first: stdio's
+ * buffer, then fsync(2), which returns once the data is on the disk.  A
+ * file system without fsync (EINVAL) is not an error.  0 / -1. */
+int sync_stream(FILE *fp)
+{
+    if (fflush(fp) != 0)
+        return -1;
+    if (fsync(fileno(fp)) != 0 && errno != EINVAL)
+        return -1;
     return 0;
 }
 

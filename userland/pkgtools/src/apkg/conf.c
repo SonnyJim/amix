@@ -664,6 +664,19 @@ int conf_stock_engine(const struct conf *cf, const char *pkgadd)
     return r;
 }
 
+/* the stock /usr/sbin/pkgadd under the root, allocated, when it is
+ * executable; NULL when not */
+char *conf_stock_pkgadd(const struct conf *cf)
+{
+    char *stock;
+
+    stock = cat2(cf->root, DEF_PKGADD_FB);
+    if (access(stock, X_OK) == 0)
+        return stock;
+    free(stock);
+    return NULL;
+}
+
 char *conf_pkgcmd(const struct conf *cf, int is_rm)
 {
     const char *want;

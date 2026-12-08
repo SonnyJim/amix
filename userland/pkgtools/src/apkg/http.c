@@ -882,6 +882,14 @@ static int do_get(const char *url, const char *dest,
     }
     close(g_sock);
     g_sock = -1;
+    if (sync_stream(g_out) != 0) {
+        (void)fclose(g_out);
+        g_out = NULL;
+        warnx2("write error on %s", g_part);
+        net_cleanup();
+        free(u.path);
+        return HTTP_ENET;
+    }
     if (fclose(g_out) != 0) {
         g_out = NULL;
         warnx2("write error closing %s", g_part);
