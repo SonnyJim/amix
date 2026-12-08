@@ -406,6 +406,28 @@ covers the big-endian and 32-bit word paths.
 
 ## Acceptance
 
+**Emulator, 2026-12-08, 2026.94-11: PASS.** `dropbear-2026.94-11.pkg`,
+414208 bytes, md5 `e24bee3fcc8961c7428b920b501261f0`, sha256 `80f881ce…ee5c`
+(two rolls identical). The binary is 280586+3816+9500 bytes (text+data+bss).
+Kernel: the released kern30m -78 (68030), the 1.1.4 image after its first
+boot; `dbclient` to the box's own server, by password:
+
+- **Before, on 2026.94-7:** with stdin `/dev/null` or `/dev/zero`, and
+  `dbclient -B` with stdin `/dev/null`, the client ended with "Error in
+  select"; a pipe or a file as stdin, and `> /dev/null`, `2> /dev/null`,
+  worked.
+- **After `apkg upgrade` to 2026.94-11:** every case ran its command and
+  ended with rc 0: stdin `/dev/null`, `/dev/zero`, a pipe, a file;
+  `> /dev/null`, `2> /dev/null`, both with stdin `/dev/null`; `-B` (the
+  server's banner came back); `scp` with stdin `/dev/null`. No `dbclient`
+  process left.
+- **`tests/smoke.sh` with `tests/host.sh`:** box 25 ok, no FAIL; host 23 ok
+  and 1 FAIL: one of the three timed OpenSSH handshakes with
+  mlkem768x25519-sha256 and aes128-ctr hit the client's 120 s connect
+  timeout while the host ran 16 emulators (load 30); the other two took
+  about 6 s each. That path is the server's, which this version does not
+  change.
+
 **Emulator, 2026-12-08, 2026.94-10: PASS.** `dropbear-2026.94-10.pkg`,
 413184 bytes, md5 `790ec18ac2430fefcb45a8f9b1b94366`, sha256 `5345f520…d833`
 (two rolls identical). The binary is 280430+3816+9500 bytes (text+data+bss).
