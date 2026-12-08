@@ -335,6 +335,15 @@ covers the big-endian and 32-bit word paths.
   its shell sets PATH from `/etc/profile`. The list is built into the
   binary; until 2026.94-9 a server that was already running kept the old
   list after an upgrade until it was restarted.
+- **A login shell must be listed in `/etc/shells`.** A user whose shell
+  (the last field of `/etc/passwd`; empty means `/bin/sh`) is not in the list
+  is refused whatever the password or key: the client says "Permission
+  denied", `/var/log/security` "User '…' has invalid shell, rejected". The
+  stock system ships the list (`/etc/shells`, a link to `/etc/inet/shells`:
+  `sh`, `ksh`, `csh` and `jsh` in `/bin`, `/usr/bin`, and `sh`, `jsh` in
+  `/sbin`). Without the file the server takes only `/bin/sh` and `/bin/csh`.
+  A shell built or installed by hand is added as a line of its own, as root:
+  `echo /usr/local/bin/bash >> /etc/inet/shells`.
 - **A login with no pty.** The system has 32 ptys. When the server cannot
   give a session one, the client says "PTY allocation request failed" and
   the shell or command runs without one (no job control, no line editing),
