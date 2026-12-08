@@ -229,8 +229,15 @@ static void print_argv(const char *pfx, char **argv)
  * fork/exec/wait failure.  The child's stdin is redirected to /dev/null
  * so a pkgadd that would prompt gets EOF and aborts rather than blocking
  * this waitpid() forever (see the file header / the fail-fast fix). */
-/* the signal that ended the last run_cmd child, 0 when it exited */
+/* the signal that ended the last run_cmd child, 0 when it exited; its
+ * caller says so (a crashing engine may be followed by the fallback) */
 static int g_cmdsig;
+
+static void say_signal(const char *cmd)
+{
+    if (g_cmdsig != 0)
+        warnx2("%s terminated abnormally (signal %d)", cmd, g_cmdsig);
+}
 
 static int run_cmd(char **argv)
 {
@@ -266,7 +273,8 @@ static int run_cmd(char **argv)
     }
     g_cmdsig = WIFSIGNALED(st) ? WTERMSIG(st) : 0;
     if (!WIFEXITED(st)) {
-        warnx2("%s terminated abnormally", argv[0]);
+        if (g_cmdsig == 0)
+            warnx2("%s terminated abnormally", argv[0]);
         return -1;
     }
     return WEXITSTATUS(st);
@@ -353,6 +361,8 @@ static int run_pkgrm(const struct conf *cf, const char *pkgrm,
     if (opt_verbose)
         print_argv("running:", argv);
     rc = run_cmd(argv);
+    if (rc < 0)
+        say_signal(argv[0]);
     free(admin);
     return rc;
 }
@@ -946,19 +956,23 @@ static int engine_fallback(const struct conf *cf, const char *pkgadd,
     int rc;
 
     sig = g_cmdsig;
-    if (sig == 0 || conf_stock_engine(cf, pkgadd) ||
+    if (sig == 0)
+        return 0;
+    if (conf_stock_engine(cf, pkgadd) ||
         strncmp(pkginst, "APKGENG", 7) != 0 ||
-        (pkginst[7] != '\0' && pkginst[7] != '.'))
+        (pkginst[7] != '\0' && pkginst[7] != '.') ||
+        (stock = conf_stock_pkgadd(cf)) == NULL) {
+        say_signal(pkgadd);
         return 0;
-    stock = conf_stock_pkgadd(cf);
-    if (stock == NULL)
-        return 0;
+    }
     printf("apkg: %s crashed (signal %d); installing %s with %s\n",
            pkgadd, sig, pkginst, stock);
     fflush(stdout);
     rc = run_pkgadd(cf, stock, file, pkginst, ow);
     if (rc > 0 && g_cmdsig == 0)
         rc = run_pkgadd(cf, stock, file, pkginst, ow);
+    if (rc != 0)
+        say_signal(stock);
     free(stock);
     return rc == 0;
 }

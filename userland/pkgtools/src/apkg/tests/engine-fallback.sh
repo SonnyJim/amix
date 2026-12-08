@@ -109,6 +109,7 @@ OUT=$("$APKG" install apkgeng 2>&1); rc=$?
 check "install: rc 0 after the fallback" [ $rc -eq 0 ]
 check "install: one line names the crash and the stock pkgadd" \
     grep -q "^apkg: $WORK/bin/pkgadd-crash crashed (signal 7); installing APKGENG with $R/usr/sbin/pkgadd\$" <<< "$OUT"
+check "install: no other line about the crash" eval '! grep -q "terminated abnormally" <<< "$OUT"'
 check "install: the stock pkgadd ran once" [ "$(calls stock)" -eq 1 ]
 check "install: APKGENG installed" [ -f "$R/var/sadm/pkg/APKGENG/pkginfo" ]
 
@@ -134,6 +135,7 @@ reset; cp "$WORK/stock-pkgadd" "$R/usr/sbin/pkgadd"
 OUT=$("$APKG" install foo 2>&1); rc=$?
 check "foo: the failure stands (rc 4)" [ $rc -eq 4 ]
 check "foo: the stock pkgadd not run" [ "$(calls stock)" -eq 0 ]
+check "foo: the crash is reported with its signal" grep -q "pkgadd-crash terminated abnormally (signal 7)" <<< "$OUT"
 
 # 4. no signal: no fallback
 reset; cp "$WORK/stock-pkgadd" "$R/usr/sbin/pkgadd"
@@ -148,6 +150,7 @@ conf "$WORK/bin/pkgadd-crash"
 OUT=$("$APKG" install apkgeng 2>&1); rc=$?
 check "no stock: the failure stands (rc 4)" [ $rc -eq 4 ]
 check "no stock: no fallback line" eval '! grep -q "installing APKGENG with" <<< "$OUT"'
+check "no stock: the crash is reported with its signal" grep -q "pkgadd-crash terminated abnormally (signal 7)" <<< "$OUT"
 
 echo "== engine fallback: $pass passed, $fail failed =="
 [ $fail -eq 0 ]
