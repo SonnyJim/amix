@@ -559,6 +559,8 @@ extern int	vfpWriteToFile(VFP_T *a_vfp, char *a_path);
 extern int	pkg_fsync(int a_fd);
 extern int	pkg_fsync_fp(FILE *a_fp);
 extern int	pkg_fsync_path(char *a_path);
+extern int	pkg_osync_big(int a_fd, long a_size);
+extern int	pkg_settle(int a_fd, char *a_path);
 #else	/* __STDC__ */
 
 extern FILE	*epopen();
@@ -654,6 +656,8 @@ extern int	vfpWriteToFile();
 extern int	pkg_fsync();
 extern int	pkg_fsync_fp();
 extern int	pkg_fsync_path();
+extern int	pkg_osync_big();
+extern int	pkg_settle();
 
 #endif	/* __STDC__ */
 
