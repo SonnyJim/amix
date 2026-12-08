@@ -638,6 +638,13 @@ char *conf_adminfile(const struct conf *cf, int overwrite)
         fputc('\n', out);
     fprintf(out, "instance=%s\n", overwrite ? "overwrite" : "quit");
 
+    /* a file used as it is once it exists: on the disk before that */
+    if (sync_stream(out) != 0) {
+        fclose(out);
+        warnx2("error writing admin file %s", path);
+        free(path);
+        return NULL;
+    }
     if (fclose(out) != 0) {
         warnx2("error writing admin file %s", path);
         free(path);
