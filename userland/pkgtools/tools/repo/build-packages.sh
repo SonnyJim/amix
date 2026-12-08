@@ -128,8 +128,8 @@ PKGTRANS="$HOSTBIN/pkgtrans"
 # 0.3.18.1 (2026-12-08): what apkg writes (the journal, a downloaded or
 # copied package, the catalog, conffile and kernel-space records) is fsynced
 # before it is renamed into place; a pkgadd that crashes while it lays
-# APKGENG hands the engine to the stock /usr/sbin/pkgadd.  1.1's line: next
-# has the same change as 0.3.27.
+# APKGENG hands the engine to the stock /usr/sbin/pkgadd.  1.1's line: the
+# development line carries the same change under its own number.
 VER_APKG="0.3.18.1"
 # VER_ENG: 1.12.1 (2026-10-05) -- the first engine mint whose binaries carry
 # no 68060-unimplemented integer instruction (heirloom/amix-cc expands the
