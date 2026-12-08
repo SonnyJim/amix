@@ -177,8 +177,9 @@ VER_APKG="0.3.18"
 # and rewrite of every line, twice.  1.12.10 stays what it is.
 # 1.12.12 (2026-12-08) -- what the engine writes is on the disk before it is
 # committed: every laid file, t.contents and the /var/sadm/pkg copies are
-# fsynced before their rename or close, so a power cut after an install or
-# removal leaves each file old or new, never new names over unwritten blocks.
+# fsynced before their rename or close, and the files a class action script
+# laid once it returns, so a power cut after an install or removal leaves
+# each file old or new, never new names over unwritten blocks.
 VER_ENG="1.12.12"
 # EPOCH_APKG, EPOCH_ENG: each version's own epoch: every
 # time stamp of its datastream, through the engine's SOURCE_DATE_EPOCH roll

@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <errno.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include "pkglib.h"
 
 int
@@ -37,6 +38,28 @@ pkg_fsync(int a_fd)
 	    )
 		return (0);
 	return (-1);
+}
+
+/*
+ * the same for a file by name, for files another program wrote (a class
+ * action script's cp): opened for writing without truncation, fsynced,
+ * closed.  A file that cannot be opened (not there, a running program's
+ * text) is left as it is: 0 / -1 as pkg_fsync, 1 when not opened.
+ */
+int
+pkg_fsync_path(char *a_path)
+{
+	int	fd;
+	int	r;
+	int	lerrno;
+
+	if ((fd = open(a_path, O_WRONLY)) < 0)
+		return (1);
+	r = pkg_fsync(fd);
+	lerrno = errno;
+	(void) close(fd);
+	errno = lerrno;
+	return (r);
 }
 
 /* the same for a stdio stream: its buffer first, then the descriptor */
