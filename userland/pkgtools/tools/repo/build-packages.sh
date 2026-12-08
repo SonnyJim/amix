@@ -175,14 +175,18 @@ VER_APKG="0.3.18"
 # 1.12.11 (2026-12-08) -- pkgrm copies a contents line that does not name the
 # package as it is, without parsing it: a removal no longer costs a full parse
 # and rewrite of every line, twice.  1.12.10 stays what it is.
-VER_ENG="1.12.11"
+# 1.12.12 (2026-12-08) -- what the engine writes is on the disk before it is
+# committed: every laid file, t.contents and the /var/sadm/pkg copies are
+# fsynced before their rename or close, so a power cut after an install or
+# removal leaves each file old or new, never new names over unwritten blocks.
+VER_ENG="1.12.12"
 # EPOCH_APKG, EPOCH_ENG: each version's own epoch: every
 # time stamp of its datastream, through the engine's SOURCE_DATE_EPOCH roll
 # (heirloom 21072b2), so one version is one set of bytes wherever and
 # whenever it is rolled.  Pinned beside the version and moved with it, never
 # taken from the environment (a build container sets its own) nor from this
 # file's last commit (which every arm here shares).  EPOCH_ENG:
-# 2026-12-08 00:00:00 UTC, the day 1.12.11 was set (1.12.10's was 1793923200, 1.12.9's 1793836800,
+# 2026-12-08 00:00:00 UTC, the day 1.12.12 was set (1.12.11's the same, 1.12.10's was 1793923200, 1.12.9's 1793836800,
 # 1.12.7's and 1.12.8's 1793750400, 1.12.6's 1793577600, 1.12.5's 1793318400); EPOCH_APKG: 2026-11-30
 # 00:00:00 UTC, the day 0.3.18 was set (0.3.17's was 1795910400, 0.3.16's 1795737600, 0.3.15's 1795651200, 0.3.14's 1795478400, 0.3.12 and 0.3.13's 1794700800, 0.3.7 to 0.3.11's 1793750400, 0.3.6's 1793577600, 0.3.5's
 # 1793491200, 0.3.4's

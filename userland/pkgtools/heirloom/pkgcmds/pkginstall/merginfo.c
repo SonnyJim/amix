@@ -438,6 +438,12 @@ merginfo(struct cl_attr **pclass, int install_from_pspool)
 		(void) putc('\n', fp);
 	}
 
+	/* AMIX PORT: the installed pkginfo on the disk before the install goes on */
+
+	if (pkg_fsync_fp(fp) != 0) {
+		progerr(ERR_CANNOT_OPEN_FOR_WRITING, path, strerror(errno));
+		quit(99);
+	}
 	(void) fclose(fp);
 	if (pkginfoFP)
 		(void) fclose(pkginfoFP);

@@ -239,6 +239,18 @@ cppath(int a_ctrl, char *a_srcPath, char *a_dstPath, mode_t a_mode)
 
 	status = copyFile(srcFd, dstFd, a_srcPath, a_dstPath, &srcStatbuf, 0);
 
+	/* AMIX PORT: the data on the disk before the rename commits it */
+
+	if (status == 0 && pkg_fsync(dstFd) != 0) {
+		progerr(ERR_OUTPUT_WRITING, a_dstPath, errno, strerror(errno));
+		(void) close(srcFd);
+		(void) close(dstFd);
+		if (linknam) {
+			(void) remove(linknam);
+		}
+		return (1);
+	}
+
 	(void) close(srcFd);
 	(void) close(dstFd);
 

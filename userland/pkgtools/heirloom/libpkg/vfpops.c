@@ -820,6 +820,15 @@ vfpWriteToFile(VFP_T *a_vfp, char *a_path)
 		}
 	}
 
+	/* AMIX PORT: the data on the disk before the caller commits the file */
+
+	if (pkg_fsync(fd) != 0) {
+		lerrno = errno;
+		(void) close(fd);
+		errno = lerrno;
+		return (-1);
+	}
+
 	/* close the file */
 
 	(void) close(fd);

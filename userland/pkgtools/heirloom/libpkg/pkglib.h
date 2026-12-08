@@ -556,6 +556,8 @@ extern int	vfpSetModified(VFP_T *a_vfp);
 extern int	vfpSetSize(VFP_T *a_vfp, size_t a_size);
 extern void	vfpTruncate(VFP_T *a_vfp);
 extern int	vfpWriteToFile(VFP_T *a_vfp, char *a_path);
+extern int	pkg_fsync(int a_fd);
+extern int	pkg_fsync_fp(FILE *a_fp);
 #else	/* __STDC__ */
 
 extern FILE	*epopen();
@@ -648,6 +650,8 @@ extern int	vfpSetModified();
 extern int	vfpSetSize();
 extern void	vfpTruncate();
 extern int	vfpWriteToFile();
+extern int	pkg_fsync();
+extern int	pkg_fsync_fp();
 
 #endif	/* __STDC__ */
 

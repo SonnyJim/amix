@@ -157,6 +157,15 @@ copyf(char *a_srcPath, char *a_dstPath, time_t a_mytime)
 
 	status = copyFile(srcFd, dstFd, a_srcPath, a_dstPath, &srcStatbuf, 0);
 
+	/* AMIX PORT: the data on the disk before the copy counts as made */
+
+	if (status == 0 && pkg_fsync(dstFd) != 0) {
+		progerr(ERR_OUTPUT_WRITING, a_dstPath, errno, strerror(errno));
+		(void) close(srcFd);
+		(void) close(dstFd);
+		return (-1);
+	}
+
 	(void) close(srcFd);
 	(void) close(dstFd);
 
