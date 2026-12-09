@@ -447,6 +447,8 @@ merginfo(struct cl_attr **pclass, int install_from_pspool)
 	(void) fclose(fp);
 	if (pkginfoFP)
 		(void) fclose(pkginfoFP);
+	pkg_dir_note(path);		/* AMIX PORT: pkgsync.c */
+	pkg_dir_flush();
 
 	/*
 	 * copy all packaging scripts to appropriate directory

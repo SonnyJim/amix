@@ -327,6 +327,10 @@ cppath(int a_ctrl, char *a_srcPath, char *a_dstPath, mode_t a_mode)
 		return (1);
 	}
 
+	/* AMIX PORT: its directory is fsynced before contents (pkgsync.c) */
+
+	pkg_dir_note(a_dstPath);
+
 	/* success! */
 
 	return (0);
@@ -366,6 +370,8 @@ create_path(int a_ctrl, char *a_file)
 			*pt = '/';
 			return (1);
 		}
+		(void) pkg_fsync_dir(a_file);	/* AMIX PORT: pkgsync.c */
+		pkg_dir_note(a_file);
 
 		/* display 'implied directory created' message */
 

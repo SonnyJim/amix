@@ -803,6 +803,7 @@ instvol(struct cfextra **extlist, char *srcinst, int part,
 					    cverify(1, &ept->ftype, ept->path,
 						&ept->cinfo, 0);
 					    (void) pkg_fsync_path(ept->path);
+					    pkg_dir_note(ept->path);
 					    rfp = rfp->next;
 					}
 					regfiles_free();

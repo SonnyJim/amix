@@ -22,6 +22,13 @@
 #   - t.contents (past 12 blocks here) is settled the same way,
 #   - t.contents is fsynced before it is renamed over contents,
 #   - the installed pkginfo is fsynced,
+#   - every directory the install makes (the package's d entry, the
+#     /var/sadm/pkg/<inst> directory) is fsynced after its mkdir (a new
+#     directory's inode reaches the disk without its size otherwise),
+#   - a directory that got entries is fsynced once after its last entry
+#     and before the contents file is renamed (its growth is delayed too),
+#     and a symlink (which fsync cannot reach) makes a sync() and a wait
+#     in the same place,
 #   - a file a class action script laid (cp) is fsynced after the script,
 #     a large one settled with its times put back (pkgchk clean).
 # Needs strace and fakeroot; prints SKIP without them.  Called from
@@ -36,7 +43,7 @@ done
 
 # a short root: libadm builds <root><vsadm>/pkg/<inst>/!I-Lock! in 256 bytes
 R="$(mktemp -d /tmp/dur.XXXXXX)"
-trap 'rm -rf "${R:?}"' EXIT
+[ -n "${KEEP:-}" ] && echo "work: $R" || trap 'rm -rf "${R:?}"' EXIT
 mkdir -p "$R/etc" "$R$V/install" "$R$V/pkg" "$R/var"
 ln -s "$R$V" "$R/var/sadm"
 printf 'root:x:0:0::/:/bin/sh\nbin:x:2:2::/:\nsys:x:3:3::/:\n' > "$R/etc/passwd"
@@ -56,7 +63,7 @@ for v in 1 2; do	# version 2 changes the file's bytes and size
 	head -c $((110000 + v)) /dev/urandom > "$R/src$v/usr/lib/durtoy/clsbig.bin"
 	printf 'PKG=DURTOY\nNAME=durable writes test\nARCH=m68k\nVERSION=%s\nCATEGORY=application\nCLASSES=none durcls\n' $v > "$R/pkginfo$v"
 	printf 'while read s d; do cp "$s" "$d" || exit 2; done\nexit 0\n' > "$R/i.durcls"
-	printf 'i pkginfo=%s\ni i.durcls=%s\nd none /usr/lib/durtoy 0755 root sys\nf none /usr/lib/durtoy/data.txt 0644 root sys\nf durcls /usr/lib/durtoy/cls.txt 0644 root sys\nf none /usr/lib/durtoy/big.bin 0644 root sys\nf none /usr/lib/durtoy/huge.bin 0644 root sys\nf durcls /usr/lib/durtoy/clsbig.bin 0644 root sys\n' \
+	printf 'i pkginfo=%s\ni i.durcls=%s\nd none /usr/lib/durtoy 0755 root sys\nf none /usr/lib/durtoy/data.txt 0644 root sys\nf durcls /usr/lib/durtoy/cls.txt 0644 root sys\nf none /usr/lib/durtoy/big.bin 0644 root sys\nf none /usr/lib/durtoy/huge.bin 0644 root sys\nf durcls /usr/lib/durtoy/clsbig.bin 0644 root sys\ns none /usr/lib/durtoy/link.txt=data.txt\n' \
 		"$R/pkginfo$v" "$R/i.durcls" > "$R/prototype$v"
 	"$BIN/pkgmk" -o -r "$R/src$v" -f "$R/prototype$v" -d "$R/spool$v" DURTOY > /dev/null 2>&1 ||
 		fail "pkgmk version $v"
@@ -64,7 +71,7 @@ done
 run() {	# LOG CMD...: the command under strace, fsync/rename/open with fd paths
 	local log=$1; shift
 	fakeroot strace -f -y -qq -s 512 -o "$R/$log" \
-		-e trace=fsync,fdatasync,rename,renameat,renameat2,sync,execve,fcntl,ftruncate,utime,utimes,utimensat "$@" \
+		-e trace=fsync,fdatasync,rename,renameat,renameat2,sync,execve,fcntl,ftruncate,utime,utimes,utimensat,mkdir,mkdirat,symlink,symlinkat,nanosleep,clock_nanosleep "$@" \
 		< /dev/null > "$R/$log.out" 2>&1 || { cat "$R/$log.out"; fail "$* rc=$?"; }
 }
 run add1 "$BIN/pkgadd" -R "$R" -n -a "$R/admin" -d "$R/spool1" DURTOY
@@ -115,6 +122,26 @@ for log in add1 add2 rm; do
 	[ -n "$tl" ] && [ "$tl" -lt "$rl" ] || fail "$log: t.contents not settled before its rename"
 done
 grep -q 'fsync([0-9]*<[^>]*/pkginfo>' "$R/add1" || fail "add1: the installed pkginfo not fsynced"
+# the package directory: its last entry (the symlink or a rename), then its
+# fsync, a sync() and a wait (the symlink), then the contents rename
+ll="$(grep -n "symlink[a-z]*(.*/usr/lib/durtoy/link.txt\"" "$R/add1" | tail -1 | cut -d: -f1)"
+[ -n "$ll" ] || fail "add1: no symlink made"
+after() {	# PATTERN: the first line matching it after the symlink
+	grep -n "$1" "$R/add1" | awk -F: -v l="$ll" '$1 > l {print $1; exit}'
+}
+fl="$(after 'fsync([0-9]*<[^>]*/usr/lib/durtoy>)')"
+sl="$(after '^[0-9]* *sync()')"
+wl="$(after 'nanosleep(')"
+rl="$(after 'rename.*/install/t\.contents", "[^"]*/install/contents"')"
+[ -n "$fl" ] && [ "$fl" -gt "$ll" ] && [ "$fl" -lt "$rl" ] || fail "add1: /usr/lib/durtoy not fsynced between its last entry and the contents rename"
+[ -n "$sl" ] && [ -n "$wl" ] && [ "$sl" -gt "$ll" ] && [ "$sl" -lt "$wl" ] && [ "$wl" -lt "$rl" ] ||
+	fail "add1: no sync() and wait after the symlink, before the contents rename"
+for d in /usr/lib/durtoy /var/sadm/pkg/DURTOY; do	# made in add1, fsynced after
+	ml="$(grep -n "mkdir[a-z]*(.*\"[^\"]*$d\"" "$R/add1" | head -1 | cut -d: -f1)"
+	[ -n "$ml" ] || fail "add1: no mkdir of $d"
+	fl="$(grep -n "fsync([0-9]*<[^>]*$d>" "$R/add1" | head -1 | cut -d: -f1)"
+	[ -n "$fl" ] && [ "$fl" -gt "$ml" ] || fail "add1: $d not fsynced after its mkdir"
+done
 
 # the class action script's file: fsynced after the script ran, a sync first
 sl="$(grep -n 'execve([^)]*i\.durcls' "$R/add2" | head -1 | cut -d: -f1)"

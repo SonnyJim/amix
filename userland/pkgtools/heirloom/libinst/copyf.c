@@ -136,6 +136,9 @@ copyf(char *a_srcPath, char *a_dstPath, time_t a_mytime)
 					(void) close(srcFd);
 					return (-1);
 				}
+				/* AMIX PORT: pkgsync.c */
+				(void) pkg_fsync_dir(a_dstPath);
+				pkg_dir_note(a_dstPath);
 			}
 			*pt = '/';
 		}
@@ -200,6 +203,10 @@ copyf(char *a_srcPath, char *a_dstPath, time_t a_mytime)
 		progerr(ERR_READ, a_srcPath, errno, strerror(errno));
 		return (-1);
 	}
+
+	/* AMIX PORT: its directory is fsynced before contents (pkgsync.c) */
+
+	pkg_dir_note(a_dstPath);
 
 	/* success! */
 

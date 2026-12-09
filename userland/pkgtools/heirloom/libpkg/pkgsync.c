@@ -34,6 +34,7 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <errno.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -210,6 +211,115 @@ pkg_fsync_path(char *a_path)
 	(void) close(fd);
 	errno = lerrno;
 	return (r);
+}
+
+/*
+ * a directory just made: on the Amix ufs the new directory's inode reaches
+ * the disk without its block and size for up to v_autoup (60) s, and a cut
+ * then makes fsck delete the directory and put what was laid in it in
+ * lost+found.  fsync of a read-only descriptor writes the inode.  Called
+ * after every mkdir whose directory stays (not for temporaries).  0 / -1
+ * as pkg_fsync, 1 when it cannot be opened.
+ */
+int
+pkg_fsync_dir(char *a_path)
+{
+	int	fd;
+	int	r;
+	int	lerrno;
+
+	if ((fd = open(a_path, O_RDONLY)) < 0)
+		return (1);
+	r = pkg_fsync(fd);
+	lerrno = errno;
+	(void) close(fd);
+	errno = lerrno;
+	return (r);
+}
+
+/*
+ * Directories that gained entries.  A create, link or rename that needs a
+ * new directory block sets the directory's new size and block address in
+ * its inode, which waits for the delayed update (~60 s): a cut then loses
+ * the entries in the new block (lost+found).  Every directory the engine
+ * puts an entry in is noted, and pkg_dir_flush() fsyncs each once before
+ * the contents file is committed.  Two things fsync cannot cover on 1.1:
+ * a new symlink's target and size (open follows the link) and a directory
+ * past its direct blocks (its indirect block, as for files); for those
+ * pkg_dir_flush() schedules every delayed write with sync() and waits.
+ */
+#define	DIR_SYNC_WAIT	2	/* s after sync() when fsync cannot cover */
+
+static char	**dir_list;
+static int	dir_n;
+static int	dir_max;
+static int	dir_needsync;
+
+/* a_path got an entry: note its directory (absolute paths only) */
+void
+pkg_dir_note(char *a_path)
+{
+	char	*d;
+	char	*s;
+	int	i;
+
+	if (a_path == NULL || *a_path != '/' || (s = strrchr(a_path, '/')) == NULL)
+		return;
+	if (s == a_path)
+		s++;
+	for (i = dir_n - 1; i >= 0; i--) {
+		if (strlen(dir_list[i]) == (size_t)(s - a_path) &&
+		    strncmp(dir_list[i], a_path, s - a_path) == 0)
+			return;
+	}
+	if (dir_n == dir_max) {
+		char	**n;
+
+		n = (char **)realloc(dir_list, (dir_max + 64) * sizeof (char *));
+		if (n == NULL)
+			return;
+		dir_list = n;
+		dir_max += 64;
+	}
+	if ((d = (char *)malloc((s - a_path) + 1)) == NULL)
+		return;
+	(void) strncpy(d, a_path, s - a_path);
+	d[s - a_path] = '\0';
+	dir_list[dir_n++] = d;
+}
+
+/* a symlink was made: only sync() and a wait reach it on 1.1 */
+void
+pkg_symlink_note(char *a_path)
+{
+	dir_needsync = 1;
+	pkg_dir_note(a_path);
+}
+
+/* fsync every noted directory once; sync() and a wait when needed */
+void
+pkg_dir_flush(void)
+{
+	struct stat	st;
+	int		i;
+	int		fd;
+
+	for (i = 0; i < dir_n; i++) {
+		if ((fd = open(dir_list[i], O_RDONLY)) >= 0) {
+			(void) pkg_fsync(fd);
+			if (fstat(fd, &st) == 0 && st.st_blksize >= 512 &&
+			    (long)st.st_size > SETTLE_NDADDR * (long)st.st_blksize)
+				dir_needsync = 1;
+			(void) close(fd);
+		}
+		free(dir_list[i]);
+	}
+	dir_n = 0;
+	if (dir_needsync) {
+		sync();
+		(void) sleep(DIR_SYNC_WAIT);
+		dir_needsync = 0;
+	}
 }
 
 /* the same for a stdio stream: its buffer first, then the descriptor */
