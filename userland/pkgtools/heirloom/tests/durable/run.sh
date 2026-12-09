@@ -152,5 +152,11 @@ fl="$(grep -n 'fsync([0-9]*<[^>]*/usr/lib/durtoy/cls\.txt>' "$R/add2" | tail -1 
 grep -q '^[0-9]* *sync()' "$R/add2" || fail "add2: no sync after the class action script"
 tl="$(grep -n 'ftruncate([0-9]*<[^>]*/usr/lib/durtoy/clsbig\.bin>' "$R/add2" | tail -1 | cut -d: -f1)"
 [ -n "$tl" ] && [ "$tl" -gt "$sl" ] || fail "add2: clsbig.bin (laid by i.durcls) not settled after the script"
+# a work directory pkgadd/pkginstall removes (rrmdir): sync() after it, so a cut
+# does not leave its freed inodes allocated and nameless (lost+found)
+xl="$(grep -n 'execve([^)]*"rm", "-rf", "[^"]*/install[^"]*/"' "$R/add1" | tail -1 | cut -d: -f1)"
+[ -n "$xl" ] || fail "add1: pkginstall's work directory not removed"
+yl="$(grep -n '^[0-9]* *sync()' "$R/add1" | awk -F: -v l="$xl" '$1 > l {print $1; exit}')"
+[ -n "$yl" ] || fail "add1: no sync() after the work directory is removed"
 n="$(grep -c 'fsync(' "$R/add2")"
 echo "durable writes:    OK (laid files small/settled/O_SYNC, class-script files, t.contents and pkginfo on the disk before commit; $n fsync in a re-install)"
