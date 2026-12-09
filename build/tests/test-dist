@@ -10,6 +10,7 @@
 # exits non-zero on any failure.
 
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -402,6 +403,11 @@ PY
     check("kspace: every directory has its recipes: exit 0, dlm first, k30 and port before the modules",
           rc == 0 and "MISSING" not in out and [l for l in open(order).read().split("\n") if l.startswith("kernel/")]
           == ["kernel/dlm", "kernel/k30", "kernel/port", "kernel/modules/monsw", "kernel/drivers/a4091"], out)
+    check("kspace: a line as each directory starts (i of n) and as it ends, before its own output",
+          re.search(r"^kspace: kernel/dlm \(1 of 5\) \.\.\.$", out, re.M) is not None
+          and re.search(r"^kspace: kernel/drivers/a4091 \(5 of 5\) \.\.\.$", out, re.M) is not None
+          and re.search(r"^kspace: kernel/dlm done in \d+ s$", out, re.M) is not None
+          and out.index("kspace: kernel/k30 (2 of 5)") < out.index("kspace: kernel/k30 done in"), out)
     # a leftover directory git does not track (a removed driver's gitignored
     # build output, an untracked module) is no recipe: not named, not run
     write(os.path.join(top, "kernel", "drivers", ".gitignore"), "build/\n")
@@ -440,7 +446,7 @@ PY
     write(os.path.join(top, "kernel", "port", "port.pin"), "file://%s %s\n" % (portsrc, portc[:7]))
     rc, out = run("kspace")
     check("kspace: a port.pin with a short hash is refused before any recipe",
-          rc == 1 and "is not a full 40-digit commit hash" in out and "--- kernel/dlm" not in out, out)
+          rc == 1 and "is not a full 40-digit commit hash" in out and "kspace: kernel/dlm (" not in out, out)
     shutil.rmtree(os.path.join(top, "kernel"))
 
     # --- drivers: ours in kernel/drivers, the forks at their pins ---------------------
@@ -467,6 +473,9 @@ clean:
     write(os.path.join(top, "kernel", "drivers", "paula", "paula.pin"), "file://%s %s\n" % (fork, pc))
 
     rc, out = run("drivers/z3660scsi", GCA=gca)
+    check("drivers/<name>: a line as it starts, naming its log, and as it ends",
+          "drivers: z3660scsi (1 of 1) ...; log out/build/driver-z3660scsi.log\n" in out
+          and re.search(r"^drivers: z3660scsi done in \d+ s$", out, re.M) is not None, out)
     mods = os.path.join(top, "out", "modules")
     check("drivers/<ours>: built in kernel/drivers/<d>/module against this checkout's kit, both lines",
           rc == 0 and "module k30 z3660scsi " in out and "module k46 z3660scsi " in out

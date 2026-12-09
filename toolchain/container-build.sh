@@ -52,6 +52,7 @@ export_pin() {
 	echo "$1: $url $commit"
 }
 
+echo "container-build.sh: the three pinned sources (git, by commit) ..."
 export_pin gca "$here/gcc-cross-amix.pin" "${GCA_REPO:-}"
 export_pin g14 "$here/gcc14-cross-amix.pin" "${G14_REPO:-}"
 export_pin sys "$top/system/amix-system.pin" "$sys"
@@ -60,6 +61,7 @@ export_pin sys "$top/system/amix-system.pin" "$sys"
 # the base image's CA certificates and openssl, by sha256: it has no https until
 # they are in. Kept in out/cache, as make dist keeps its distfiles, so a second
 # run does not need the snapshot service
+echo "container-build.sh: the base image's two packages and the host tools' sources (by sha256) ..."
 mkdir "$work/debs"
 for d in base-ca-certificates base-openssl; do
 	f=$(sh "$here/fetch-distfile" "$here/$d.distfile")
@@ -74,6 +76,7 @@ done
 read -r _ g14 < "$here/gcc14-cross-amix.pin"
 tag=${2:-amix-toolchain:$(printf %.7s "$g14")}
 
+echo "container-build.sh: $tool build of $tag (both cross toolchains; the longest part) ..."
 set --
 [ "${NO_CACHE:-}" != 1 ] || set -- --no-cache
 "$tool" build "$@" -f "$here/Containerfile" \
