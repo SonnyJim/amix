@@ -93,7 +93,7 @@ admin=$R/var/apkg/admin
 EOF
 }
 reset() {
-    rm -rf "${R:?}/var/sadm/pkg/"* "$R/var/apkg/txn"* "$R/usr/sbin/pkgadd"
+    rm -rf "${R:?}/var/sadm/pkg/"* "$R/var/apkg/txn"* "$R/usr/sbin/pkgadd" "$R/var/apkg/engsave"
     : > "$LOG"
 }
 calls() { grep -c "^$1 " "$LOG"; }
@@ -125,10 +125,26 @@ conf "$WORK/bin/pkgadd-crash"
 OUT=$("$APKG" recover 2>&1); rc=$?
 check "recover: rc 0 after the fallback" [ $rc -eq 0 ]
 check "recover: the fallback line" grep -q "crashed (signal 7); installing APKGENG with" <<< "$OUT"
-check "recover: the stock pkgadd ran twice (refusal, then install)" [ "$(calls stock)" -eq 2 ]
+check "recover: the records from before the step put back first" \
+    grep -q "^apkg: the engine step was cut; restored the contents file" <<< "$OUT"
+check "recover: so the stock pkgadd ran once, refusing nothing" [ "$(calls stock)" -eq 1 ]
 check "recover: APKGENG installed, no lock" \
     eval '[ -f "$R/var/sadm/pkg/APKGENG/pkginfo" ] && [ ! -f "$R/var/sadm/pkg/APKGENG/!I-Lock!" ]'
 check "recover: the journal is gone" [ ! -f "$R/var/apkg/txn" ]
+
+# 2b. the same cut without the copy (removed by hand): the stock pkgadd
+#     refuses the cut-short instance, then installs
+reset; cp "$WORK/stock-pkgadd" "$R/usr/sbin/pkgadd"
+conf "$WORK/bin/pkgadd-cut"
+sh -c '"$0" install apkgeng > /dev/null 2>&1; :' "$APKG"
+rm -rf "${R:?}/var/apkg/engsave"
+conf "$WORK/bin/pkgadd-crash"
+: > "$LOG"
+OUT=$("$APKG" recover 2>&1); rc=$?
+check "no copy: rc 0 after the fallback" [ $rc -eq 0 ]
+check "no copy: the stock pkgadd ran twice (refusal, then install)" [ "$(calls stock)" -eq 2 ]
+check "no copy: APKGENG installed, no lock" \
+    eval '[ -f "$R/var/sadm/pkg/APKGENG/pkginfo" ] && [ ! -f "$R/var/sadm/pkg/APKGENG/!I-Lock!" ]'
 
 # 3. another package: no fallback
 reset; cp "$WORK/stock-pkgadd" "$R/usr/sbin/pkgadd"

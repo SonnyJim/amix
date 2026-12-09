@@ -69,6 +69,8 @@
 #include <unistd.h>
 
 #include "apkg.h"
+
+#include <time.h>
 #include "source.h"
 
 /* ---------------- installed state ---------------- */
@@ -983,6 +985,7 @@ static int install_one(const struct conf *cf, const char *pkgadd,
                        const struct txnpkg *p)
 {
     char iver[128];
+    int step;
     int rc;
 
     /* a file that becomes a conffile: untouched ones take the new
@@ -993,10 +996,17 @@ static int install_one(const struct conf *cf, const char *pkgadd,
         (void)conffile_prepare(cf, file, pkginst);
         (void)conffile_unconf(cf, file, pkginst);
     }
+    /* the engine laying itself: a copy of the package database first,
+     * kept until what the engine wrote is on the disk (engstep.c) */
+    step = !p->kspace && engstep_applies(cf, pkgadd, pkginst);
+    if (step && engstep_begin(cf, (long)time(NULL)) != 0)
+        return EX_PKGCMD;
     g_cmdsig = 0;
     if (run_pkgadd(cf, pkgadd, file, pkginst, ow) != 0 &&
         !engine_fallback(cf, pkgadd, file, pkginst, ow))
         return EX_PKGCMD;
+    if (step)
+        engstep_end(cf);
     drop_saved_record(cf, pkginst);
     if (!p->kspace)
         return EX_OK;
@@ -2094,6 +2104,12 @@ int cmd_recover(const struct conf *cf)
     int i;
     int rc;
 
+    /* a cut engine step: the copy of the package database goes back
+     * first, and APKGENG is laid again below (or by the upgrade) */
+    if (opt_force)
+        engstep_discard(cf);
+    else if (engstep_recover(cf) < 0)
+        return EX_USAGE;
     if (!txn_exists(cf)) {
         printf("no unfinished transaction\n");
         return EX_OK;
@@ -2219,6 +2235,8 @@ int recover_before_upgrade(const struct conf *cf)
     struct txn t;
     int rc;
 
+    if (engstep_recover(cf) < 0)
+        return EX_USAGE;
     if (!txn_exists(cf))
         return EX_OK;
     printf("finishing the interrupted transaction first (apkg recover)\n");

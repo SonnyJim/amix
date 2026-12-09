@@ -133,7 +133,11 @@ PKGTRANS="$HOSTBIN/pkgtrans"
 # after a mkdir); a pkgadd that crashes while it lays
 # APKGENG hands the engine to the stock /usr/sbin/pkgadd.  1.1's line: the
 # development line carries the same change under its own number.
-VER_APKG="0.3.18.1"
+# 0.3.18.2 (2026-12-09): before an engine other than the stock one lays
+# APKGENG, a copy of the contents file and of the APKGENG records is kept
+# on the disk with a marker; after a cut, upgrade and recover put it back
+# and lay APKGENG again (an older engine's cut can leave both unreadable).
+VER_APKG="0.3.18.2"
 # VER_ENG: 1.12.1 (2026-10-05) -- the first engine mint whose binaries carry
 # no 68060-unimplemented integer instruction (heirloom/amix-cc expands the
 # 64-bit multiply; scan060 gates it below).  1.12.0 names TWO different
@@ -201,10 +205,10 @@ VER_ENG="1.12.12"
 # file's last commit (which every arm here shares).  EPOCH_ENG:
 # 2026-12-08 00:00:00 UTC, the day 1.12.12 was set (1.12.11's the same, 1.12.10's was 1793923200, 1.12.9's 1793836800,
 # 1.12.7's and 1.12.8's 1793750400, 1.12.6's 1793577600, 1.12.5's 1793318400); EPOCH_APKG: 2026-12-08
-# 00:00:00 UTC, the day 0.3.18.1 was set (0.3.18's was 1795996800, 0.3.17's 1795910400, 0.3.16's 1795737600, 0.3.15's 1795651200, 0.3.14's 1795478400, 0.3.12 and 0.3.13's 1794700800, 0.3.7 to 0.3.11's 1793750400, 0.3.6's 1793577600, 0.3.5's
+# 00:00:00 UTC, the day 0.3.18.2 was set (0.3.18.1's was 1796688000, 0.3.18's 1795996800, 0.3.17's 1795910400, 0.3.16's 1795737600, 0.3.15's 1795651200, 0.3.14's 1795478400, 0.3.12 and 0.3.13's 1794700800, 0.3.7 to 0.3.11's 1793750400, 0.3.6's 1793577600, 0.3.5's
 # 1793491200, 0.3.4's
 # 1793318400).  The other arms roll without one, as before.
-EPOCH_APKG=1796688000
+EPOCH_APKG=1796774400
 EPOCH_ENG=1796688000
 VER_DEMO="1.0"
 # m4: the stock bytes of the Amix 2.1 tape, so the stock set's VERSION.
@@ -686,6 +690,8 @@ EOF
   # every other payload byte is 0.3.17's.
   # Version 0.3.18.1 (2026-12-08).  The apkg binary and apkg.1 change;
   # every other payload byte is 0.3.18's.
+  # Version 0.3.18.2 (2026-12-09).  The apkg binary and apkg.1 change;
+  # every other payload byte is 0.3.18.1's.
   { printf 'APKG: the apkg client, contents-fsck and amix-sadm-migrate, MIT.\n'
     printf 'Source: https://github.com/amigaux/amix, in userland/pkgtools.\n\n'
     cat "$REPO/src/apkg/LICENSE"; } > "$A/copyright"
