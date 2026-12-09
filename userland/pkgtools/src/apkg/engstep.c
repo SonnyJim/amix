@@ -70,6 +70,9 @@ static char *save_dir(const struct conf *cf)
     return s;
 }
 
+static void rec_back(const struct conf *cf, const char *pkginst);
+static char *rec_aside(const struct conf *cf);
+
 static char *pkg_dir(const struct conf *cf)
 {
     return cat3(cf->sadmpkg, "/", ENGSTEP_PKGINST);
@@ -428,8 +431,11 @@ int engstep_recover(const struct conf *cf)
         return 1;
     }
     if (!engstep_marker(cf)) {
-        if (file_exists(sd) && !opt_dryrun)
-            remove_copy(sd);
+        if (!opt_dryrun) {
+            if (file_exists(sd))
+                remove_copy(sd);
+            rec_back(cf, ENGSTEP_PKGINST);
+        }
         free(sd);
         return 0;
     }
@@ -451,6 +457,15 @@ int engstep_recover(const struct conf *cf)
         return 1;
     }
     rc = restore(cf, sd, had);
+    if (rc == 0) {
+        char *ra = rec_aside(cf);
+
+        if (file_exists(ra)) {
+            (void)rm_tree(ra);
+            fsync_dir_of(ra);
+        }
+        free(ra);
+    }
     {
         time_t t = (time_t)started;
 
@@ -490,7 +505,8 @@ void engstep_discard(const struct conf *cf)
  * engine, a whole record goes aside to <var/apkg>/engrec, outside the
  * records it scans, and it lays a fresh one; engstep_unaside() removes
  * it when the package is laid and puts it back when not.  One a cut left
- * goes back first when no whole record took its place. */
+ * goes back first when no whole record took its place; a recovery that
+ * puts the copy back removes it (the copy holds the record). */
 static char *rec_aside(const struct conf *cf)
 {
     char *d = dirname_of(cf->txnfile);
@@ -536,7 +552,7 @@ void engstep_aside(const struct conf *cf, const char *pkginst)
     char *pd;
     char *ra;
 
-    if (opt_dryrun)
+    if (opt_dryrun || strcmp(pkginst, ENGSTEP_PKGINST) != 0)
         return;
     rec_back(cf, pkginst);
     if (!rec_whole(cf, pkginst))
@@ -549,6 +565,7 @@ void engstep_aside(const struct conf *cf, const char *pkginst)
         fsync_dir_of(pd);
     free(ra);
     free(pd);
+    die_at("aside");
 }
 
 void engstep_unaside(const struct conf *cf, const char *pkginst, int laid)
@@ -561,6 +578,7 @@ void engstep_unaside(const struct conf *cf, const char *pkginst, int laid)
         rec_back(cf, pkginst);
         return;
     }
+    die_at("stocklaid");
     ra = rec_aside(cf);
     if (file_exists(ra)) {
         (void)rm_tree(ra);

@@ -29,6 +29,7 @@ check() {
 R=$WORK/root
 LOG=$WORK/calls.log
 MODE=$WORK/mode
+STOCKMODE=$WORK/stockmode
 SP=$R/var/sadm/pkg
 C=$R/var/sadm/install/contents
 SAVE=$R/var/apkg/engsave
@@ -60,7 +61,7 @@ before() {
     printf 'PKG=OTHER\nVERSION=1\n' > "$SP/OTHER/pkginfo"
     cp "$C" "$WORK/contents.before"
     sed 's/ 10 1 1 APKGENG$/ 12 1 1 APKGENG/' "$C" > "$WORK/contents.after"
-    echo ok > "$MODE"
+    echo ok > "$MODE"; echo ok > "$STOCKMODE"
     : > "$LOG"
 }
 
@@ -101,6 +102,11 @@ if [ -f "$SP/\$p/!I-Lock!" ]; then
     rm -rf "$SP/\$p"
     echo "The installation of this package was previously terminated"; exit 4
 fi
+if [ "\$(cat $STOCKMODE)" = cut ]; then
+    echo ok > $STOCKMODE
+    mkdir -p "$SP/\$p"; : > "$SP/\$p/!I-Lock!"
+    kill -KILL \$PPID \$\$
+fi
 if tr -d '\\000' < "$C" | cmp -s - "$C"; then :; else
     echo "The following files are already installed on the system and are being"
     echo "used by another package:"; exit 4
@@ -110,6 +116,7 @@ if [ -f "$SP/\$p/pkginfo" ] && ! grep -q '^VERSION=1.12.12\$' "$SP/\$p/pkginfo";
     echo "instance, or add a new instance."; exit 5
 fi
 sh $WORK/lay "\$p"
+echo ok > $MODE
 EOF
 cat > "$WORK/bin/pkgrm" <<EOF
 #!/bin/sh
@@ -210,6 +217,40 @@ echo ok > "$MODE"
 : > "$LOG"; plain
 check "after both: plain upgrade rc 0" [ $rc -eq 0 ]
 check "after both: whole" whole
+
+# 3b. the stock pkgadd's run: the restored 1.12.10 records are set aside
+#     (var/apkg/engrec) for it.  A cut after the move, in the stock pkgadd,
+#     and after it laid APKGENG before the set-aside goes; each time one
+#     plain upgrade ends whole with nothing left aside
+for pt in aside stockcut stocklaid; do
+    before; echo cut > "$MODE"
+    "$APKG" upgrade > /dev/null 2>&1 &
+    wait $! 2>/dev/null
+    case $pt in
+    stockcut) echo cut > "$STOCKMODE"
+              OUT=$("$APKG" upgrade 2>&1) ;;
+    *)        OUT=$(APKG_TEST_DIE_AT=$pt "$APKG" upgrade 2>&1) ;;
+    esac
+    case $pt in
+    aside)     check "$pt: cut with the records aside, none in place" \
+                   eval '[ -d "$R/var/apkg/engrec" ] && [ ! -e "$SP/APKGENG" ] && [ -f "$SAVE/STEP" ]' ;;
+    stockcut)  check "$pt: cut in the stock pkgadd, the records aside" \
+                   eval '[ -d "$R/var/apkg/engrec" ] && [ -f "$SP/APKGENG/!I-Lock!" ] && [ -f "$SAVE/STEP" ]' ;;
+    stocklaid) check "$pt: cut with 1.12.12 laid, the old records still aside" \
+                   eval '[ -d "$R/var/apkg/engrec" ] && grep -q "^VERSION=1.12.12\$" "$SP/APKGENG/pkginfo" && [ -f "$SAVE/STEP" ]' ;;
+    esac
+    : > "$LOG"; plain
+    check "$pt: the plain upgrade after it, rc 0" [ $rc -eq 0 ]
+    check "$pt: whole, nothing left aside" whole
+done
+
+# 3c. without a marker, records a cut left aside and a whole record in
+#     place: the set-aside goes, nothing else changes
+before; plain
+mkdir -p "$R/var/apkg/engrec"; printf 'PKG=APKGENG\nVERSION=1.12.10\n' > "$R/var/apkg/engrec/pkginfo"
+: > "$LOG"; plain
+check "set aside, no marker: rc 0, whole, the set-aside gone" eval '[ $rc -eq 0 ] && whole'
+check "set aside, no marker: no engine run" [ ! -s "$LOG" ]
 
 # 4. no marker, a leftover copy, the contents file whole and newer (the
 #    step finished, something else installed since): the copy is removed,
