@@ -118,6 +118,10 @@ once APKG 0.3.15 is in, by `apkg upgrade apkg` or in the next upgrade;
 `make lock LOCK=<file>` writes nothing; it refuses a build in `out/` whose
 lock differs from `<file>`, and prints each line that differs (`-` in the lock
 of record, `+` in this build).
+A package file that a `release/amix-*-published.lock` names with other bytes
+is never locked: a published version never changes, so a rebuild that differs
+(another compiler, say) needs a new version first. `make lock` names each such
+file with both digests.
 
 ## A package update: 2026-11-29
 
