@@ -128,8 +128,10 @@ Beyond that:
   `AMIX_DISTFILES=<dir>` names a directory of distfiles to take first. What is
   fetched is kept in `out/cache`. The snapshot service answers 5xx at times, for
   minutes or longer. The two packages fetched before the image build fall back
-  to our copy on amix-distfiles; apt inside the image build tries 4 times, 2
-  minutes apart. If the service is down longer than that, `make tools` stops,
+  to our copy on amix-distfiles, and say so in one line (`snapshot.ubuntu.com
+  did not answer (…); took our copy: …`); a source whose site is down is
+  taken the same way. apt inside the image build tries 4 times, 2 minutes
+  apart; its `503 Service Unavailable` lines are those tries. If the service is down longer than that, `make tools` stops,
   and running it again later goes on. Docker's layer cache keeps a built step,
   so after the first `make tools` on a machine apt is rarely run again.
 - Nothing else: no cross compiler, no Amiga, no Kickstart.
@@ -204,6 +206,36 @@ so with a `[MISSING]` line: that is a gap. Its exit status is 3, the other
 steps still run, and make dist names its gaps at the end and exits 3.
 `make` itself turns any failure of its recipe into its own exit 2, so scripts
 should call `sh build/dist.sh dist`, which exits 0, 1 (failed) or 3 (a gap).
+
+### Watching a build
+
+A build is quiet by design: what each package's build prints goes to its log,
+and the terminal shows one line as each step, kernel, driver, kernel-space
+directory and package starts, and one as it ends:
+
+```
+=== make dist: userland (7 of 12)
+userland: 39 package(s); each one's build log is out/build/userland/<name>.log; follow the newest with:
+  tail -f "$(ls -t out/build/userland/*.log | head -1)"
+userland: python3 (23 of 39) ...; log out/build/userland/python3.log
+pkg build/userland/pkg/python3-3.11.18-7.pkg md5 … size …
+userland: python3 done in 4 min 12 s
+```
+
+A line that ends in `...` is the one working now; on a slow machine a package
+can take a long time (python3, the X11, Motif and CDE packages most). The logs:
+
+| Step | Log |
+|---|---|
+| kernel-k30, kernel-k46 | `out/build/kernel-k30.log`, `out/build/kernel-k46.log` |
+| drivers | `out/build/driver-<name>.log` |
+| userland, `make recipes/<name>` | `out/build/userland/<name>.log` (`<name>-shared.log` for a shared variant) |
+| kit, modules, kspace, apkg, catalogs, release, media, lock | the terminal |
+
+`docker ps` shows the step's container, and `docker stats` whether it is busy.
+A failure ends with a `[FAIL]` line that names what failed and its log, after
+the last 20 lines of that log, and make dist says `make dist: stopped at
+<step>`. A `[MISSING]` line is a gap (above), not a failure.
 
 ### A public rebuild: RELEASE_PUBLIC=1
 
