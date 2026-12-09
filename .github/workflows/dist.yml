@@ -164,8 +164,12 @@ jobs:
           name: dist-proof
           if-no-files-found: ignore
           # dist-proof copies what is kept into proof/kept/<run>/; never a glob
-          # into the clones, whose out/build holds trees only root may list
+          # into the clones, whose out/build holds trees only root may list. The
+          # step logs also by their own non-recursive paths (dist-proof's two run
+          # directories), for a job cut off before dist-proof could copy them
           path: |
             ${{ runner.temp }}/proof/summary
             ${{ runner.temp }}/proof/kept/
+            ${{ runner.temp }}/proof/a/step-*.log
+            ${{ runner.temp }}/elsewhere/proof/a/much/longer/path/b/step-*.log
             ${{ runner.temp }}/image/*
