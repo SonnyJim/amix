@@ -70,13 +70,15 @@ cat > "$WORK/lay" <<EOF
 #!/bin/sh
 p=\$1
 sed 's/ 10 1 1 APKGENG\$/ 12 1 1 APKGENG/' "$C" > "$C.t" && mv "$C.t" "$C"
-rm -rf "$SP/\$p"; mkdir -p "$SP/\$p/save"
+rm -rf "$SP/\$p" "$SP/.save.\$p"; mkdir -p "$SP/\$p/save"
 printf 'PKG=%s\nVERSION=1.12.12\n' "\$p" > "$SP/\$p/pkginfo"
 printf 'pspool of 1.12.12\n' > "$SP/\$p/save/pspool"
 EOF
 # the installed engine: ok lays it; cut zeroes the contents file (its size
-# kept), leaves a cut-short instance, breaks the engine (crash from now
-# on) and cuts the power (kills apkg and itself); crash: a bus error
+# kept), moves the old record to .save.<pkginst> and leaves a cut-short
+# instance (an overwrite of another version), breaks the engine (crash
+# from now on) and cuts the power (kills apkg and itself); crash: a bus
+# error
 cat > "$WORK/bin/pkgadd" <<EOF
 #!/bin/sh
 for a; do p=\$a; done
@@ -85,7 +87,7 @@ echo "engine-\$m \$p" >> $LOG
 case \$m in
 ok)    sh $WORK/lay "\$p" ;;
 cut)   n=\$(wc -c < "$C"); head -c \$n /dev/zero > "$C"
-       rm -f "$SP/\$p/pkginfo"; : > "$SP/\$p/!I-Lock!"
+       mv "$SP/\$p" "$SP/.save.\$p"; mkdir -p "$SP/\$p"; : > "$SP/\$p/!I-Lock!"
        echo crash > $MODE
        kill -KILL \$PPID \$\$ ;;
 crash) kill -BUS \$\$ ;;
@@ -143,7 +145,8 @@ whole() {
     cmp -s "$C" "$WORK/contents.after" &&
     [ -f "$SP/OTHER/pkginfo" ] &&
     [ ! -e "$SAVE" ] && [ ! -e "$R/var/apkg/txn" ] && [ ! -e "$R/var/apkg/engrec" ] &&
-    [ ! -e "$SP/APKGENG.apkgold" ] && [ ! -e "$SP/APKGENG.apkgnew" ]
+    [ ! -e "$SP/APKGENG.apkgold" ] && [ ! -e "$SP/APKGENG.apkgnew" ] &&
+    [ ! -e "$SP/.save.APKGENG" ]
 }
 plain() { OUT=$("$APKG" upgrade 2>&1); rc=$?; }
 

@@ -395,6 +395,17 @@ static int restore(const struct conf *cf, const char *sd, int had_pkgdir)
     }
     if (rc == 0 && file_exists(pold))
         (void)rm_tree(pold);
+    /* the engine's own aside of the old record (.save.<pkginst>, made
+     * when it overwrites another version, gone only when it ends): the
+     * copy is that record, and left there it marks the one put back as
+     * cut short */
+    if (rc == 0) {
+        char *esav = cat3(cf->sadmpkg, "/.save.", ENGSTEP_PKGINST);
+
+        if (file_exists(esav))
+            (void)rm_tree(esav);
+        free(esav);
+    }
     par = dirname_of(pd);
     fsync_dir(par);
     free(par);
