@@ -30,6 +30,9 @@ sys=${1:?usage: container-build.sh AMIX_SYSTEM [TAG]}
 tool=${CONTAINER:-docker}
 top=$(dirname "$here")
 
+# docker, git, curl or wget and buildx, before anything is fetched
+sh "$top/tools/host-setup" --need container git fetch buildx || exit 1
+
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT INT TERM
 

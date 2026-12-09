@@ -53,7 +53,8 @@ try:
               "userland/pkgtools/tools/repo/gen-catalog.py",
               "userland/pkgtools/tools/repo/deps.conf", "userland/pkgtools/tools/repo/names.conf",
               "userland/pkgtools/tools/repo/cats.conf", "userland/pkgtools/tools/repo/descs.conf",
-              "toolchain/gcc-cross-amix.pin", "toolchain/gcc14-cross-amix.pin", "toolchain/check-image"):
+              "toolchain/gcc-cross-amix.pin", "toolchain/gcc14-cross-amix.pin", "toolchain/check-image",
+              "tools/host-setup"):
         os.makedirs(os.path.dirname(os.path.join(top, f)), exist_ok=True)
         shutil.copy2(os.path.join(TOP, f), os.path.join(top, f))
     write(os.path.join(top, "system", "MANIFEST.sha256"), "")
@@ -76,6 +77,24 @@ try:
     base = {k: v for k, v in os.environ.items()
             if not k.startswith(("AMIX_", "GIT_")) and k not in ("SYSTEM", "GCA", "G14", "DIST_HOST", "STOCK",
                                                                  "RELEASE_PREVIOUS", "ROM_MANIFEST", "PRIVACY_PATTERNS")}
+    # a docker that answers and does nothing else, ahead of any real one; and a
+    # PATH that has every tool this one has but docker (and one without git)
+    okbin = os.path.join(tmp, "okbin")
+    write(os.path.join(okbin, "docker"), '#!/bin/sh\n[ "$1" = version ] && exit 0\nexit 1\n', 0o755)
+    base["PATH"] = okbin + ":" + base["PATH"]
+    base["OS_RELEASE"] = os.path.join(tmp, "os-release")	# the fixes named are Ubuntu's, on any host
+    write(base["OS_RELEASE"], 'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\n')
+    def path_without(*names):
+        d = os.path.join(tmp, "path-without-" + "-".join(names))
+        os.makedirs(d, exist_ok=True)
+        for p in base["PATH"].split(":")[1:]:
+            if not os.path.isdir(p):
+                continue
+            for f in os.listdir(p):
+                t = os.path.join(d, f)
+                if f not in names and not os.path.lexists(t) and os.access(os.path.join(p, f), os.X_OK):
+                    os.symlink(os.path.join(p, f), t)
+        return d
 
     def run(*steps, where=dist, cwd=None, **env):
         e = dict(base, SYSTEM=sysdir, DIST_HOST="1", GCA="/nonexistent/gca")
@@ -183,6 +202,36 @@ try:
           and "make tools: done; the build images are ready" in out
           and "make dist SYSTEM=%s RELEASE_PUBLIC=1" % sysdir in out
           and "make recipes/<name> SYSTEM=%s" % sysdir in out, out)
+    # the first check: docker missing, not answering or not ours stops it at
+    # once, and is never taken for a failed pull
+    nodocker = path_without("docker")
+    rc, out, got = tools(PATH=nodocker)
+    check("tools: no docker: one [FAIL] line and the install line, nothing pulled or built",
+          rc == 1 and "[FAIL] docker is not installed" in out and "apt-get install -y docker.io" in out
+          and "tools/host-setup" in out and got == "" and "building them from source" not in out,
+          out)
+    sockbin = os.path.join(tmp, "sockbin")
+    for name, msg in (("denied", "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock"),
+                      ("down", "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?")):
+        write(os.path.join(sockbin, name, "docker"), '#!/bin/sh\necho "%s" >&2\nexit 1\n' % msg, 0o755)
+    rc, out, got = tools(PATH=os.path.join(sockbin, "denied") + ":" + nodocker)
+    check("tools: docker there but not ours: the docker group line, nothing pulled",
+          rc == 1 and "docker is installed, but" in out and "may not use it" in out
+          and 'usermod -aG docker "$USER"' in out and got == "", out)
+    rc, out, got = tools(PATH=os.path.join(sockbin, "down") + ":" + nodocker)
+    check("tools: docker there but its daemon down: systemctl enable --now docker, nothing pulled",
+          rc == 1 and "its daemon does not answer" in out and "systemctl enable --now docker" in out
+          and got == "", out)
+    rc, out, got = tools(PULL_RC="4")
+    check("tools: image-pull's exit 4 (this machine, not the pull) builds nothing",
+          rc == 1 and got.startswith("image-pull ") and "container-build" not in got
+          and "building them from source" not in out, got + out)
+    rc, out = run("kspace", DIST_HOST=None, PATH=nodocker)
+    check("a step outside the container with no docker: stops first, the install line",
+          rc == 1 and "[FAIL] docker is not installed" in out and "check-amix-system" not in out, out)
+    rc, out = run("kspace", PATH=path_without("git"))
+    check("a step with no git: stops first, naming git's package",
+          rc == 1 and "[FAIL] git is not installed" in out and "install -y git" in out, out)
     rc, out, got = tools(PULL_RC="1")
     check("tools: a pull that fails builds them from source, and says so",
           rc == 0 and got.startswith("image-pull ") and got.endswith(built)
@@ -740,7 +789,7 @@ clean:
 
     fake = os.path.join(tmp, "bin", "docker")
     # the image's passwd and group, which name no one but root
-    write(fake, '#!/bin/sh\nif [ "$4" = cat ]; then\n'
+    write(fake, '#!/bin/sh\n[ "$1" != version ] || exit 0\nif [ "$4" = cat ]; then\n'
           '\tcase $5 in /etc/passwd) echo "root:x:0:0:root:/root:/bin/sh" ;; /etc/group) echo "root:x:0:" ;; esac\n'
           '\texit 0\nfi\nprintf "%s\\n" "$@" > "$DOCKER_ARGS"\n', 0o755)
     argf = os.path.join(tmp, "docker.args")

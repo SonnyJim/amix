@@ -61,11 +61,49 @@ compiler is the stock AT&T `cc` (`/usr/ccs/bin/cc`, an ANSI C89 compiler from
 
 ## What you need
 
-- **Linux on x86-64, with docker.** That is the supported build host. podman
-  (`CONTAINER=podman`) and other hosts, macOS included, are untested. The build
-  itself runs in an Ubuntu container, so the host's Linux distribution does not
-  matter. Your user must be able to run containers; the steps run in them as
-  you, not as root.
+A Linux machine on x86-64 with git, make and docker, and your user allowed to
+run containers. On these distributions, the commands that set one up (sudo for
+the system's part; the steps then run as you, not as root):
+
+```sh
+# Ubuntu 24.04
+sudo apt-get update && sudo apt-get install -y git ca-certificates make curl docker.io docker-buildx
+# Debian 13
+sudo apt-get update && sudo apt-get install -y git ca-certificates make curl docker.io docker-cli docker-buildx
+# Debian 12: its docker.io (20.10) runs the published images, but has no buildx to build them here
+sudo apt-get update && sudo apt-get install -y git ca-certificates make curl docker.io
+# Fedora (the names, not tested by us)
+sudo dnf install -y git make curl moby-engine docker-cli docker-buildx
+# Arch (the names, not tested by us)
+sudo pacman -S --needed git make curl ca-certificates docker docker-buildx
+# then, on each
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"    # then log out and in again
+docker run --rm hello-world        # as yourself, no sudo: docker works
+```
+
+`tools/host-setup` prints the lines for the machine it runs on (`--run` runs
+them), and `tools/host-setup --check` checks a machine before a build: the
+tools, that docker answers and you may use it, the disk, a full clone, and
+GitHub. make tools, make dist, make recipes/<name> and tools/amix-cc make the
+same check in their first second, and stop, naming the package, when docker is
+missing, its daemon is not running, or you are not in the docker group.
+
+The lists are measured, not guessed: each started from the distribution's bare
+container image and gained one package at a time until a clone, make tools,
+tools/amix-cc, make recipes/grep and make dist ran. curl and docker-buildx are
+only for building the images here (`TOOLS_FROM_SOURCE=1`, or when the
+published ones cannot be pulled); a bare system has no CA certificates, so
+git cannot use https without ca-certificates; Debian 13's docker.io holds the
+daemon alone, and the `docker` command is docker-cli. Everything else the host
+runs (sh, awk, sed, tar, sha256sum) every distribution has; the build itself
+runs in the containers.
+
+Beyond that:
+
+- **Other hosts.** The build runs in an Ubuntu container, so the host's Linux
+  distribution matters only for these packages. podman (`CONTAINER=podman`),
+  rootless docker and other hosts, macOS included, are untested.
 - **A full clone**, not a shallow one (no `--depth`). A package's epoch, the time
   of every time stamp in it, is the last commit that changed its directory, so
   make dist reads the history and refuses a shallow clone. A kernel-space
@@ -94,7 +132,7 @@ compiler is the stock AT&T `cc` (`/usr/ccs/bin/cc`, an ANSI C89 compiler from
   minutes apart. If the service is down longer than that, `make tools` stops,
   and running it again later goes on. Docker's layer cache keeps a built step,
   so after the first `make tools` on a machine apt is rarely run again.
-- Nothing else on the host: no cross compiler, no Amiga, no Kickstart.
+- Nothing else: no cross compiler, no Amiga, no Kickstart.
 
 ## The system files: amix-system
 

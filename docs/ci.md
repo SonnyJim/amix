@@ -14,6 +14,7 @@ finding to fix, not a gate.
 | tests | the release content check's self-test (directories, datastreams, ISOs, floppy and disk images, known-bad modules, and two ufs disk images fetched as distfiles) | `tools/test-release-check` |
 | tests | amix-cc's self-test (a stub in place of docker) | `tools/test-amix-cc` |
 | tests | check-distfiles' self-test (a stub in place of curl) | `tools/test-check-distfiles` |
+| tests | host-setup's self-test (stub os-release files and a stub docker; the install lines in docs/BUILDING.md are the script's) | `tools/test-host-setup` |
 | tests | kernel/dlm host tests | `make -C kernel/dlm test` |
 | tests | kernel/modules monsw host test | `make -C kernel/modules/monsw/module test` |
 | tests | kernel/modules ramdisk host test | `make -C kernel/modules/ramdisk/module test` |

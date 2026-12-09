@@ -195,6 +195,9 @@ tools_next() {
 
 # --- outside the container: preconditions, then run there --------------------
 if [ "${1:-}" = tools ]; then
+	# docker (CONTAINER) there, answering, and yours to use, before anything
+	# else: a missing docker is not a failed pull (tools/host-setup)
+	sh "$top/tools/host-setup" --need container || exit 1
 	img=${AMIX_IMAGE:-amix-toolchain:dist} mimg=${AMIX_MEDIA_IMAGE:-amix-toolchain:media}
 	# the published images, by digest (toolchain/image.ref), unless
 	# TOOLS_FROM_SOURCE=1; any failure there builds them here instead
@@ -203,11 +206,15 @@ if [ "${1:-}" = tools ]; then
 		echo "make tools: building the images from source (TOOLS_FROM_SOURCE=1)"
 	elif [ ! -f "$refs" ]; then
 		echo "make tools: building the images from source (no toolchain/image.ref)"
-	elif "$top/toolchain/image-pull" "$refs" "$img" "$mimg"; then
-		echo "make tools: $img and $mimg are the published images (toolchain/image.ref)"
-		tools_next
-		exit 0
 	else
+		rc=0
+		"$top/toolchain/image-pull" "$refs" "$img" "$mimg" || rc=$?
+		case $rc in
+		0)	echo "make tools: $img and $mimg are the published images (toolchain/image.ref)"
+			tools_next
+			exit 0 ;;
+		4)	exit 1 ;;	# not the pull: this machine (its [FAIL] line above)
+		esac
 		echo "make tools: [WARN] the published images were not taken (above); building them from source" >&2
 	fi
 	sys=${SYSTEM:-${AMIX_SYSTEM:-}}
@@ -246,6 +253,10 @@ dist_lists() {
 	exit 1
 }
 if [ -z "${AMIX_IN_CONTAINER:-}" ]; then
+	# git, and docker unless the step runs on this host (DIST_HOST), first
+	need=container
+	[ -z "${DIST_HOST:-}" ] || need=
+	sh "$top/tools/host-setup" --need git $need || exit 1
 	[ "$1" != dist ] || [ -n "${RELEASE_PUBLIC:-}" ] || [ -n "${ROM_MANIFEST:-}" ] || dist_public_hint=" RELEASE_PUBLIC=1"
 	sys=${SYSTEM:-${AMIX_SYSTEM:-}}
 	[ -n "$sys" ] || { AMIX_TOP=$top; . "$here/pkg/layout.sh"; sys=${AMIX_SYSTEM:-}; }
