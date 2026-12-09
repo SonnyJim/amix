@@ -1,4 +1,4 @@
-.TH BOOTSWAP 1M "6 December 2026" "amix-base"
+.TH BOOTSWAP 1M "9 December 2026" "amix-base"
 .SH NAME
 bootswap \- add the swap areas at boot
 .SH SYNOPSIS
@@ -63,16 +63,34 @@ say so:
 .PP
 .nf
 .ft CW
-swap: /dev/dsk/c6d0s2: not added: not on the root disk, c8d0 (were cards
-renumbered? a slice meant for swap on another disk has otherdisk in its
-vfstab options)
+swap: /dev/dsk/c6d0s3: not added: not on the root disk, c8d0; if the cards
+were renumbered, write the slice's new name in /etc/vfstab (a slice meant
+for swap on another disk has otherdisk in its options)
 .ft R
 .fi
 .PP
+One such line is the root's own swap under its old name: when the kernel
+already swaps on the root disk (its boot area, the area
+.B "swap \-l"
+lists from block 0), on the slice number the line names, the step takes the
+line as that slice under its new name, adds its tail there as above, and
+says the name to write:
+.PP
+.nf
+.ft CW
+swap: /dev/dsk/c8d0s2: vfstab still names /dev/dsk/c6d0s2; this disk is now
+c8d0, the root disk, whose s2 the kernel swaps on; write the new name
+.ft R
+.fi
+.PP
+Nothing else is added under a name that moved, and
+.B /etc/vfstab
+is never written.
 Correct the name in
 .B /etc/vfstab
 .RB ( "kbootset cards"
-lists the cards as this boot numbers them).
+lists the cards as this boot numbers them);
+a line with the new name and the old one together add the slice once.
 A line marked
 .B otherdisk
 is used as it stands: check it after changing controllers.

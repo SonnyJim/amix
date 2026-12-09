@@ -53,12 +53,13 @@ case "\$1" in
 	;;
 esac
 EOF
-# rdb <raw s0>: the partitions of disk c6d0 (s1 root, s2 swap, s3 home), and
+# rdb <raw s0>: the partitions of disk c6d0 (s1 root, s2 swap, s3 home; the
+# same disk as ced0 after a renumbering), and
 # of c7d0, whose s2 is 8 GiB
 cat > "$T/bin/rdb" <<'EOF'
 #!/bin/sh
 case "$1" in
-/dev/rdsk/c6d0s0) printf 'root 2 204800\nswap 204802 102400\nhome 307202 40000\n' ;;
+/dev/rdsk/c6d0s0|/dev/rdsk/ced0s0) printf 'root 2 204800\nswap 204802 102400\nhome 307202 40000\n' ;;
 /dev/rdsk/c7d0s0) printf 'root 2 204800\nswap 204802 16777216\n' ;;
 *) exit 1 ;;
 esac
@@ -206,9 +207,10 @@ expect "no RDB: logged" "swap: /dev/dsk/c5d0s2: no length in the RDB of c5d0; le
 # name a card renumbering left behind is not added, whether it opens no
 # disk or another one, and said on the console and in rc.log
 printf '/dev/dsk/c5d0s2\t-\t-\tswap\t-\tno\t-\n' | vfstab
+: | areas
 o=$(run start)
 same "stale name, no disk: nothing" "" "$(cat "$T/calls")"
-expect "stale name, no disk: said" "swap: /dev/dsk/c5d0s2: not added: not on the root disk, c6d0 (were cards renumbered?" "$o"
+expect "stale name, no disk: said" "swap: /dev/dsk/c5d0s2: not added: not on the root disk, c6d0; if the cards were renumbered, write the slice's new name in /etc/vfstab (a slice meant for swap on another disk has otherdisk in its options)" "$o"
 expect "stale name, no disk: logged" "swap: /dev/dsk/c5d0s2: not added: not on the root disk, c6d0" "$(cat "$T/rc.log")"
 # the root now c8d0 (the cards renumbered): vfstab's c6d0s2 opens another
 # disk, which is left alone; vfstab's root line is not consulted
@@ -218,6 +220,56 @@ printf '%s\n' "$STOCK" | vfstab
 o=$(run start)
 same "stale name, another disk: nothing" "" "$(cat "$T/calls")"
 expect "stale name, another disk: said" "swap: /dev/dsk/c6d0s2: not added: not on the root disk, c8d0" "$o"
+# the root's own swap under its old name: the root now ced0, the kernel's
+# boot area on ced0s2, vfstab's c6d0s2: the tail goes on ced0s2, said with
+# the name to write; c6d0s2 is not touched
+echo dsk/ced0s1 > "$T/root"
+echo "/dev/dsk/ced0s2 0 20476" | areas
+o=$(run start)
+same "root's swap renamed: tail on the new name" "-a /dev/dsk/ced0s2 20480 81920" "$(cat "$T/calls")"
+expect "root's swap renamed: said" "swap: /dev/dsk/ced0s2: vfstab still names /dev/dsk/c6d0s2; this disk is now ced0, the root disk, whose s2 the kernel swaps on; write the new name" "$o"
+expect "root's swap renamed: logged" "swap: /dev/dsk/ced0s2: vfstab still names /dev/dsk/c6d0s2" "$(cat "$T/rc.log")"
+refuse "root's swap renamed: no refusal" "not added" "$o"
+# the stale line and the new one both in vfstab: one slice, added once
+printf '%s\n/dev/dsk/ced0s2\t-\t-\tswap\t-\tno\t-\n' "$STOCK" | vfstab
+echo "/dev/dsk/ced0s2 0 20476" | areas
+run start > /dev/null
+same "both names: once" "-a /dev/dsk/ced0s2 20480 81920" "$(cat "$T/calls")"
+# vfstab already naming ced0s2: added once, nothing said about a name
+printf '/dev/dsk/ced0s2\t-\t-\tswap\t-\tno\t-\n' | vfstab
+echo "/dev/dsk/ced0s2 0 20476" | areas
+o=$(run start)
+same "new name written: once" "-a /dev/dsk/ced0s2 20480 81920" "$(cat "$T/calls")"
+refuse "new name written: nothing said" "still names" "$o"
+# no swap line in vfstab: nothing added (the administrator's choice)
+printf '/dev/dsk/c6d0s1\t/dev/rdsk/c6d0s1\t/\tufs\t1\tno\t-\n' | vfstab
+echo "/dev/dsk/ced0s2 0 20476" | areas
+run start > /dev/null
+same "no swap line: nothing" "" "$(cat "$T/calls")"
+# a stale line for another slice number than the boot area's: not taken
+printf '/dev/dsk/c6d0s3\t-\t-\tswap\t-\tno\t-\n' | vfstab
+echo "/dev/dsk/ced0s2 0 20476" | areas
+o=$(run start)
+same "other slice: nothing" "" "$(cat "$T/calls")"
+expect "other slice: said" "swap: /dev/dsk/c6d0s3: not added: not on the root disk, ced0" "$o"
+# the boot area not on the root disk: not taken
+printf '%s\n' "$STOCK" | vfstab
+echo "/dev/dsk/c8d0s2 0 20476" | areas
+o=$(run start)
+same "area off the root disk: nothing" "" "$(cat "$T/calls")"
+expect "area off the root disk: said" "swap: /dev/dsk/c6d0s2: not added: not on the root disk, ced0" "$o"
+# a 68040/68060 kernel whose boot area fills the slice: nothing to add, the
+# name still said
+echo dsk/ced0s1 > "$T/root"
+echo "UNIX_System_V box 4.0 2.1c 0800430 Amiga (Unlimited) 68060-261101-56 m68k" > "$T/uname"
+touch "$T/k46"
+echo "/dev/dsk/ced0s2 0 102400" | areas
+o=$(run start)
+same "k46 full slice: nothing" "" "$(cat "$T/calls")"
+expect "k46 full slice: said" "swap: /dev/dsk/ced0s2: vfstab still names /dev/dsk/c6d0s2" "$o"
+rm -f "${T:?}/uname" "${T:?}/k46"
+echo dsk/c8d0s1 > "$T/root"
+: | areas
 # marked otherdisk (one option of several): added
 printf '/dev/dsk/c6d0s2\t-\t-\tswap\t-\tno\tro,otherdisk\n' | vfstab
 o=$(run start)

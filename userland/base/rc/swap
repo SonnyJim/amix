@@ -25,7 +25,10 @@
 # A slice is added only when it is on the root disk, as devnm names it at
 # this boot, or when its line has otherdisk in its mount options: a name a
 # card renumbering moved to no disk, or to another one, is left, said and
-# logged.
+# logged. One such name is the root's own swap: when the kernel's boot area
+# is on the root disk, on the slice number the line names, the line is taken
+# as that slice under its new name (its tail added there, never twice) and
+# said, with the name to write; vfstab is not written.
 #
 # The page size: the kernel's own amix_pagesize (bytes), read with adb from
 # the booted namelist with the guard's marker (below); on a kernel without it
@@ -257,8 +260,13 @@ file() {
 # rootslice <path> <options>: is the slice on the root disk, or its vfstab
 # line marked otherdisk (in the mount options)? Else said and logged. The
 # root disk is the running kernel's name for it (rootdisk, from devnm), so
-# a vfstab name a card renumbering left pointing at another disk is caught
+# a vfstab name a card renumbering left pointing at another disk is caught.
+# rs_path is the slice to use: the line's own, or, when the kernel's boot
+# area (swap -l's area from block 0) is on the root disk on the slice number
+# the line names, that slice: the root's swap under the name the cards give
+# it now
 rootslice() {
+	rs_path=$1
 	_k=`echo $1 | sed -n 's:^/dev/dsk/\(c[0-9a-f]*d[0-9]*\)s[0-9]*$:\1:p'`
 	[ -n "$_k" ] && [ "$_k" = "$rootdisk" ] && return 0
 	case ",$2," in
@@ -267,9 +275,21 @@ rootslice() {
 	if [ -z "$rootdisk" ]
 	then
 		_s="$1: not added: the root disk is not known ($DEVNM / named none)"
-	else
-		_s="$1: not added: not on the root disk, $rootdisk (were cards renumbered? a slice meant for swap on another disk has otherdisk in its vfstab options)"
+		echo "swap: $_s"
+		rc_log swap "$_s"
+		return 1
 	fi
+	_n=`echo $1 | sed -n 's:^/dev/dsk/c[0-9a-f]*d[0-9]*\(s[0-9]*\)$:\1:p'`
+	_b=`"$SWAP" -l 2>/dev/null | awk 'NR > 1 && $1 ~ /^\/dev\/dsk\// && $3 == 0 { print $1; exit }'`
+	if [ -n "$_n" ] && [ "$_b" = "/dev/dsk/$rootdisk$_n" ]
+	then
+		rs_path=$_b
+		_s="$_b: vfstab still names $1; this disk is now $rootdisk, the root disk, whose $_n the kernel swaps on; write the new name"
+		echo "swap: $_s"
+		rc_log swap "$_s"
+		return 0
+	fi
+	_s="$1: not added: not on the root disk, $rootdisk; if the cards were renumbered, write the slice's new name in /etc/vfstab (a slice meant for swap on another disk has otherdisk in its options)"
 	echo "swap: $_s"
 	rc_log swap "$_s"
 	return 1
@@ -362,13 +382,21 @@ start)
 	# of /'s device number, so the name follows the cards as they are now
 	rootdisk=`"$DEVNM" / 2>/dev/null | sed -n 's:^[^ ]*dsk/\(c[0-9a-f]*d[0-9]*\)s[0-9]* .*:\1:p'`
 	files=
+	sliced=
 	for l in `awk '$4 == "swap" && $1 !~ /^#/ { print $1 "|" $7 }' "$SWAP_VFSTAB" 2>/dev/null`
 	do
 		p=`expr "$l" : '\([^|]*\)|'`
 		o=`expr "$l" : '[^|]*|\(.*\)'`
 		case $p in
 		/dev/dsk/*)
-			rootslice $p "$o" && slice $p
+			rootslice $p "$o" || continue
+			# each slice once: a stale name taken as the root's swap
+			# and the new name on a line of its own are one slice
+			case " $sliced " in
+			*" $rs_path "*) continue ;;
+			esac
+			sliced="$sliced $rs_path"
+			slice $rs_path
 			;;
 		*)
 			if [ -f $p ]
