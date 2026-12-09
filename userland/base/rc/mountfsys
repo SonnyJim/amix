@@ -19,19 +19,22 @@
 #
 # A held line stays held, word for word, until it is changed or removed
 # (/etc/amix/cards.held; /etc/amix/cards.seen, the cards it was held
-# against). The new numbering is accepted:
+# against; /etc/amix/cards.vfstab, vfstab as it was then). The new
+# numbering is accepted:
 #   - by itself, when the cards changed and no mount line is on a changed
 #     card;
-#   - when /etc/vfstab was edited after the guard held lines, the cards
-#     unchanged since: the edited and the new lines are taken as written
-#     for the cards as they are;
+#   - when /etc/vfstab is not what it was when the guard held lines, the
+#     cards unchanged since: the edited and the new lines are taken as
+#     written for the cards as they are. The contents are compared, not
+#     the files' times: at this step the clock can be hours off until the
+#     time sync later in the boot;
 #   - by hand, "sh /etc/init.d/MOUNTFSYS accept": every held line is let go.
 # The record is never written by the boot that found the change, and
 # /etc/vfstab is never written. The record's first copy is written when the
 # package is installed (postinstall), else at the first boot without one.
 #
 # The table mountall read is /etc/amix/vfstab.boot. Without the tools the
-# guard needs (awk and find, on /usr; /sbin/kbootset), the lines are mounted
+# guard needs (awk and cmp, on /usr; /sbin/kbootset), the lines are mounted
 # as they stand, as the stock script did, and that is said.
 #
 # MIT licence: /opt/amix/doc/amix-base/LICENSE (LICENSE at the top of the
@@ -49,6 +52,7 @@ held=$MG_DIR/cards.held
 table=$MG_DIR/vfstab.boot
 now=$MG_DIR/cards.now
 seen=$MG_DIR/cards.seen
+saw=$MG_DIR/cards.vfstab
 said=$MG_DIR/held.said
 
 if [ -r "$RC_SUBR" ]
@@ -148,8 +152,17 @@ sift() {
 }
 
 # guard: the table mountall reads, $table; 1 when the guard cannot run
+# edited: is vfstab not what it was when the lines were held?
+edited() {
+	if cmp -s "$saw" "$MG_VFSTAB"
+	then
+		return 1
+	fi
+	return 0
+}
+
 guard() {
-	for t in awk find cmp cp
+	for t in awk cmp cp
 	do
 		if type $t > /dev/null 2>&1
 		then
@@ -166,14 +179,14 @@ guard() {
 		rc_log mount "the controller cards recorded"
 	fi
 	[ -f "$held" ] || cp /dev/null "$held"
-	# accepted: vfstab edited after the guard held lines, the cards the
-	# same as when it held them
+	# accepted: vfstab not what it was when the guard held lines, the
+	# cards the same as when it held them
 	mode=same
 	if cmp -s "$rec" "$now"
 	then
 		:
-	elif [ -s "$held" ] && cmp -s "$seen" "$now" &&
-	    _e=`find $MG_VFSTAB -newer $held -print 2>/dev/null` && [ -n "$_e" ]
+	elif [ -s "$held" ] && cmp -s "$seen" "$now" && [ -f "$saw" ] &&
+	    edited
 	then
 		mode=accept
 	else
@@ -207,18 +220,18 @@ guard() {
 	esac
 	if [ -s "$held.new" ]
 	then
-		# the held lines and the cards they were held against; written
-		# anew only when either changes, so the file's time is when the
-		# guard spoke under these cards
+		# the held lines, the cards they were held against and vfstab as
+		# it was; written anew only when the lines or the cards change
 		if cmp -s "$held.new" "$held" && cmp -s "$seen" "$now"
 		then
 			:
 		else
 			mv "$held.new" "$held"
 			cp "$now" "$seen"
+			cp "$MG_VFSTAB" "$saw"
 		fi
 	else
-		rm -f "${held:?}" "${seen:?}"
+		rm -f "${held:?}" "${seen:?}" "${saw:?}"
 	fi
 	rm -f "${held:?}.new" "${now:?}"
 	return 0
@@ -228,7 +241,7 @@ case "$1" in
 accept)
 	cards || exit 1
 	mv "$now" "$rec"
-	rm -f "${held:?}" "${seen:?}"
+	rm -f "${held:?}" "${seen:?}" "${saw:?}"
 	say "the controller cards as they are now are recorded; no line is held"
 	;;
 *)

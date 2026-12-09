@@ -116,6 +116,29 @@ o=$(run start)
 same "edited, next boot: quiet" "" "$o"
 same "edited, next boot: all" "$(cat "$T/etc/vfstab")" "$(cat "$T/read")"
 
+# the clock hours ahead when the lines were held (before the boot's time
+# sync): an edit made after it, at the right time, is older than the held
+# file and still taken; a vfstab only touched is not an edit
+echo "$GAYLE" > "$T/cur"
+echo "$GAYLE" > "$D/cards"
+printf '%s\n' "$STOCK" | vfstab
+run start > /dev/null
+echo "$FITTED" > "$T/cur"
+o=$(run start)
+expect "skew: held" "mount: /home: not mounted: vfstab still names /dev/dsk/c6d0s4" "$o"
+same "skew: vfstab as held" "$(cat "$T/etc/vfstab")" "$(cat "$D/cards.vfstab")"
+touch -t "$(date -d '7 hours' +%Y%m%d%H%M.%S 2>/dev/null || date -v+7H +%Y%m%d%H%M.%S)" "$D/cards.held" "$D/cards.seen" "$D/cards.vfstab"
+touch "$T/etc/vfstab"
+o=$(run start)
+expect "touched: held again" "mount: /home: not mounted: vfstab still names /dev/dsk/c6d0s4" "$o"
+same "touched: record kept" "$GAYLE" "$(cat "$D/cards")"
+printf '%s\n' "$STOCK" | sed 's:c6d0s4:ced0s4:g' | vfstab
+o=$(run start)
+expect "skew: edit taken" "mount: /etc/vfstab was edited after lines were held" "$o"
+expect "skew: /home mounted" "/dev/dsk/ced0s4	/dev/rdsk/ced0s4	/home" "$(cat "$T/read")"
+same "skew: recorded" "$FITTED" "$(cat "$D/cards")"
+refuse "skew: nothing kept" "x" "$(test -f "$D/cards.held" || test -f "$D/cards.vfstab" && echo x)"
+
 # two stale lines, one edited: the edited one mounted, the other held word
 # for word until it is changed or removed
 echo "$GAYLE" > "$T/cur"

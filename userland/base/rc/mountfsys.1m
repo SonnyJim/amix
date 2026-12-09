@@ -84,8 +84,9 @@ added after the root disk's controller, for example);
 .I "after an edit"
 when
 .B /etc/vfstab
-was edited after the step held lines, and the cards are the same as when it
-held them: the lines that were edited or added are taken as written for the
+is not what it was when the step held lines, and the cards are the same as
+when it held them (the contents are compared, not the file's time: the clock
+can be hours off at this step, until the time sync later in the boot): the lines that were edited or added are taken as written for the
 cards as they are now, and a line left word for word as it was held stays
 held;
 .TP
@@ -115,7 +116,7 @@ seen.
 Without
 .B awk
 and
-.B find
+.B cmp
 (a
 .B /usr
 that is not mounted yet) or
@@ -132,7 +133,11 @@ the cards of the last boot the step accepted.
 .B /etc/amix/cards.held
 .TP
 .B /etc/amix/cards.seen
-the held lines, and the cards they were held under.
+.TP
+.B /etc/amix/cards.vfstab
+the held lines, the cards they were held under, and
+.B /etc/vfstab
+as it was then.
 .TP
 .B /etc/amix/vfstab.boot
 the table
