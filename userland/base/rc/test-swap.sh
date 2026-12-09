@@ -526,8 +526,11 @@ same "two areas: left" "" "$(cat "$T/calls")"
 echo "/dev/dsk/c6d0s2 0 20476" | areas
 cp "$T/bin/swap" "$T/swap.real"
 printf '#!/bin/sh\ncase "$1" in -a) echo "-a $2 $3 $4" >> %s/calls; echo "/usr/sbin/swap: Invalid argument" >&2; exit 1 ;; esac\nexec %s/swap.real "$@"\n' "$T" "$T" > "$T/bin/swap"
-run start > /dev/null
+o=$(run start)
 same "EINVAL: no step down" "-a /dev/dsk/c6d0s2 20480 81920" "$(cat "$T/calls")"
+expect "EINVAL: said" "swap: /dev/dsk/c6d0s2: 40 MiB at block 20480 not added: /usr/sbin/swap: Invalid argument" "$o"
+expect "EINVAL: logged" "swap: /dev/dsk/c6d0s2: 40 MiB at block 20480 not added: /usr/sbin/swap: Invalid argument" "$(cat "$T/rc.log")"
+refuse "EINVAL: no page size" "page size" "$o"
 cp "$T/swap.real" "$T/bin/swap"
 # a bad entry is said and skipped
 echo "swap_add=lots 30" > "$T/rc.conf"
@@ -536,6 +539,83 @@ run start > /dev/null
 same "bad entry: skipped" "-a /dev/dsk/c6d0s2 20480 40960" "$(cat "$T/calls")"
 expect "bad entry: logged" "swap: swap_add: lots is neither all nor a size in MiB; skipped" "$(cat "$T/rc.log")"
 ls "$T"/swap.[0-9]* > /dev/null 2>&1 && bad "an error file was left" || ok
+
+# the page size: the kernel's amix_pagesize, read with the guard's marker,
+# else the CPU in the build id. $T/k46 makes the fake swap -l list half, as
+# the stock one does on a kernel with 4 KiB pages
+echo "swap_add=all" > "$T/rc.conf"
+U30="UNIX_System_V box 4.0 2.1c 0800430 Amiga (Unlimited) 68030-261202-1 m68k"
+U60="UNIX_System_V box 4.0 2.1c 0800430 Amiga (Unlimited) 68060-261202-1 m68k"
+# a 68030 kernel with the symbol, 2 KiB pages: as by its CPU
+echo "$U30" > "$T/uname"
+echo 2048 > "$T/adb.amix_pagesize"
+echo "/dev/dsk/c6d0s2 0 20476" | areas
+run start > /dev/null
+same "68030, amix_pagesize 2048: the tail as listed" "-a /dev/dsk/c6d0s2 20480 81920" "$(cat "$T/calls")"
+# a 68060 kernel with the symbol, 4 KiB pages: as by its CPU
+echo "$U60" > "$T/uname"
+echo 4096 > "$T/adb.amix_pagesize"
+touch "$T/k46"
+echo "/dev/dsk/c6d0s2 0 40960" | areas
+run start > /dev/null
+same "68060, amix_pagesize 4096: the tail past its real length" "-a /dev/dsk/c6d0s2 40960 61440" "$(cat "$T/calls")"
+# a 68030 kernel with 4 KiB pages: its 40960-block area listed 20480; the
+# symbol doubles it as on a 68060
+echo "$U30" > "$T/uname"
+echo "/dev/dsk/c6d0s2 0 40960" | areas
+o=$(run start)
+same "68030 4 KiB: the tail past its real length" "-a /dev/dsk/c6d0s2 40960 61440" "$(cat "$T/calls")"
+expect "68030 4 KiB: said" "Added swap slice tail /dev/dsk/c6d0s2, 61440 blocks at 40960 (swap_add all)." "$o"
+refuse "68030 4 KiB: nothing more said" "not added" "$o"
+# the same kernel read by its CPU alone (no symbol): the tail asked inside
+# the boot area, refused as one the kernel has (EEXIST): said with the page
+# size used, not stepped down
+rm -f "${T:?}/adb.amix_pagesize"
+echo "/dev/dsk/c6d0s2 0 40960" | areas
+o=$(run start)
+same "68030 4 KiB by CPU: one try" "-a /dev/dsk/c6d0s2 20480 81920" "$(cat "$T/calls")"
+expect "68030 4 KiB by CPU: the refusal said" "swap -a /dev/dsk/c6d0s2 20480 81920 failed: /usr/sbin/swap: File exists" "$o"
+expect "68030 4 KiB by CPU: the line" "swap: /dev/dsk/c6d0s2: 40 MiB at block 20480 not added: /usr/sbin/swap: File exists; it overlaps an area the kernel has (page size 2048, from uname)" "$o"
+expect "68030 4 KiB by CPU: logged" "it overlaps an area the kernel has (page size 2048, from uname)" "$(cat "$T/rc.log")"
+refuse "68030 4 KiB by CPU: not for want of memory" "want of memory" "$o"
+same "68030 4 KiB by CPU: nothing added" "/dev/dsk/c6d0s2 0 40960" "$(cat "$T/areas")"
+# the symbol without the guard's marker (another kernel's namelist): not
+# believed; no guard either, so 30 MiB in all, from the listed length
+echo 4096 > "$T/adb.amix_pagesize"
+rm -f "${T:?}/adb.swg_magic" "${T:?}/k46"
+echo "/dev/dsk/c6d0s2 0 20476" | areas
+run start > /dev/null
+same "amix_pagesize, no marker: by CPU" "-a /dev/dsk/c6d0s2 20480 40960" "$(cat "$T/calls")"
+echo 53574721 > "$T/adb.swg_magic"
+# a value that is no page size: by CPU
+echo 1234 > "$T/adb.amix_pagesize"
+echo "/dev/dsk/c6d0s2 0 20476" | areas
+run start > /dev/null
+same "amix_pagesize 1234: by CPU" "-a /dev/dsk/c6d0s2 20480 81920" "$(cat "$T/calls")"
+# the limit on a 68030 kernel with 4 KiB pages and the eighth rule: maxmem
+# in 4 KiB pages, maxmem/8 MiB (a 32 MB machine: maxmem 7510, 938 MiB with
+# 29 MiB of pageable memory)
+echo 4096 > "$T/adb.amix_pagesize"
+touch "$T/k46"
+echo 0 > "$T/adb.swg_keep"
+echo 7510 > "$T/adb.maxmem"; echo 8192 > "$T/adb.physmem"
+echo 2000000 > "$T/max"
+echo dsk/c7d0s1 > "$T/root"
+printf '/dev/dsk/c7d0s2\t-\t-\tswap\t-\tno\t-\n' | vfstab
+echo "/dev/dsk/c7d0s2 0 40960" | areas
+o=$(run start)
+same "68030 4 KiB limit: tried next" "-a /dev/dsk/c7d0s2 40960 16736256
+-a /dev/dsk/c7d0s2 40960 1921024" "$(cat "$T/calls")"
+expect "68030 4 KiB limit: said" "swap: /dev/dsk/c7d0s2: 938 of 8172 MiB added; the kernel refused more for want of memory (it takes at most 938 MiB per area with 29 MiB of pageable memory)" "$o"
+# the same machine's kernel with 2 KiB pages (maxmem 15021): 469, as before
+echo 2048 > "$T/adb.amix_pagesize"
+rm -f "${T:?}/k46"
+echo 15021 > "$T/adb.maxmem"; echo 16384 > "$T/adb.physmem"
+echo "/dev/dsk/c7d0s2 0 20476" | areas
+o=$(run start)
+expect "68030 2 KiB limit: as before" "(it takes at most 469 MiB per area with 29 MiB of pageable memory)" "$o"
+rm -f "${T:?}/root" "${T:?}/max" "${T:?}/uname" "${T:?}/adb.amix_pagesize" "${T:?}/adb.swg_keep" "${T:?}/adb.maxmem" "${T:?}/adb.physmem"
+printf '%s\n' "$STOCK" | vfstab
 
 # stop: the files go, then every area after the first
 printf '/dev/dsk/c6d0s2 0 20476\n/dev/dsk/c6d0s2 20480 81920\n%s/more 0 32\n' "$T" | areas
