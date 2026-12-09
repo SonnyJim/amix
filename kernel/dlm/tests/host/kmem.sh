@@ -104,4 +104,5 @@ grep -q "^  generation 2 kernel unix: out of memory\$" $T/out || fail "check: th
 grep -q "^  /stand/k46/unix: not read: not enough memory\$" $T/out || fail "check: the installed kernel's line"
 ! grep -q "not installed" $T/out || fail "check: the kernel said not installed"
 rc 0 $KB check
+! grep -q "^kbootset: $" $T/out || fail "check: an empty kbootset line with nothing to say"
 echo "kmem: check: what cannot be read into memory is said as memory, not as missing ok"

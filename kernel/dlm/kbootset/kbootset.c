@@ -1216,7 +1216,7 @@ main(int argc, char **argv)
 				bad += r == KB_ND_MISSING;
 			}
 
-			if (nomem_say(&k, KS_EIO, "check") != KS_OK)
+			if (ks_nomem.bytes && nomem_say(&k, KS_EIO, "check") != KS_OK)
 				printf("kbootset: %s\n", k.msg);
 			printf("kbootset: check: %d problem(s)\n", bad);
 			fclose(d.f);
