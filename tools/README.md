@@ -37,7 +37,9 @@ clone and GitHub. `--need` is the first check make tools, make dist, make
 recipes/<name>, tools/amix-cc, image-pull, container-build.sh and
 publish-image make: it stops at once, naming the package, when a tool is
 missing, docker's daemon is not running, or you may not use it.
-`test-host-setup` tests it. The lists are in
+`test-host-setup` tests it; `bare-host-test <image>` installs exactly a list in
+a distribution's bare container image and builds there (the weekly dist
+workflow runs it for Debian, Ubuntu, Fedora and Arch). The lists are in
 [docs/BUILDING.md](../docs/BUILDING.md#what-you-need).
 
 ## privacy-check
