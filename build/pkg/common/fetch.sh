@@ -125,7 +125,7 @@ amix_fetch() {
 		else
 			_af_h=$(printf '%s' "$_af_u" | sed -n 's|^[a-z]*://\([^/]\{1,\}\).*|\1|p')
 			_af_down=${_af_down:+$_af_down, }${_af_h:-$_af_u}
-			_af_why=$(sed -n '/./h; ${x;s/^curl: ([0-9]*) //;p;}' "$_af_dst.part.err" 2>/dev/null)
+			_af_why=$(sed -n '/./h; ${x;p;}' "$_af_dst.part.err" 2>/dev/null)
 			_af_why=${_af_why:-no answer}
 			echo "$_af_u ($_af_why)" >> "$_af_dst.down"
 		fi
