@@ -196,8 +196,13 @@ try:
     os.remove(seen)
 
     rc, out = run("kspace", SYSTEM=os.path.join(tmp, "nothere"))
-    check("no system input: refused before any step",
-          rc == 1 and "no system input" in out and "MISSING" not in out, out)
+    check("no system input: refused before any step, naming the commands",
+          rc == 1 and "no amix-system checkout at %s" % os.path.join(tmp, "nothere") in out
+          and "system/fetch-amix-system ../amix-system\n" in out
+          and "make kspace SYSTEM=../amix-system\n" in out and "MISSING" not in out, out)
+    rc, out = run("dist", SYSTEM=os.path.join(tmp, "nothere"))
+    check("make dist with neither SYSTEM nor the lists: one command for both",
+          rc == 1 and "make dist SYSTEM=../amix-system RELEASE_PUBLIC=1\n" in out, out)
     write(os.path.join(top, "system", "MANIFEST.sha256"), "0" * 64 + "  usr/include/x.h\n")
     rc, out = run("kspace")
     check("a system input that does not match the manifest: refused",
@@ -539,6 +544,20 @@ clean:
     shutil.rmtree(os.path.join(top, "out"))
 
     rc, out = run("dist")
+    check("dist without the content check's lists or RELEASE_PUBLIC: stops before any step, naming the command",
+          rc == 1 and "make dist SYSTEM=%s RELEASE_PUBLIC=1\n" % sysdir in out and "=== make dist" not in out, out)
+    lists = os.path.join(tmp, "a-list")
+    write(lists, "x\n")
+    rc, out = run("dist", ROM_MANIFEST=lists)
+    check("dist with one list of the two: stops before any step",
+          rc == 1 and "RELEASE_PUBLIC=1 for its public tests" in out and "=== make dist" not in out, out)
+    rc, out = run("dist", RELEASE_PUBLIC="1", PRIVACY_PATTERNS=os.path.join(tmp, "nosuch"))
+    check("dist with a list that is not there: stops before any step",
+          rc == 1 and "PRIVACY_PATTERNS=%s is not a file" % os.path.join(tmp, "nosuch") in out
+          and "=== make dist" not in out, out)
+    rc, out = run("dist", ROM_MANIFEST=lists, PRIVACY_PATTERNS=lists)
+    check("dist with both lists: the steps run", "=== make dist: kit" in out, out)
+    rc, out = run("dist", RELEASE_PUBLIC="1")
     check("dist: kit first, and stops at the first step that fails",
           rc != 0 and "=== make dist: kit" in out and "make dist: stopped at kit" in out
           and "=== make dist: kernel-k30" not in out, out)
