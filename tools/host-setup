@@ -158,8 +158,10 @@ check() {
 			buildx) say ok "$tname buildx (only to build the images here)" ;;
 			*) say ok "$w" ;;
 			esac
-		elif [ "$w" = buildx ] || [ "$w" = fetch ]; then
-			say warn "$(printf '%s\n' "$msg" | sed -n '1s/^\[FAIL\] //p'): only to build the images here"
+		elif [ "$w" = fetch ]; then
+			say warn "neither curl nor wget: only to build the images here ($(pkg "$(distro)" fetch))"
+		elif [ "$w" = buildx ]; then
+			say warn "$tname has no buildx: only to build the images here ($(pkg "$(distro)" buildx))"
 		else
 			say FAIL "$(printf '%s\n' "$msg" | sed -n '1s/^\[FAIL\] //p')"
 			printf '%s\n' "$msg" | sed -n '2s/^ */       /p'
