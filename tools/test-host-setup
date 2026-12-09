@@ -33,7 +33,7 @@ for d in debian debian12 ubuntu fedora arch; do
 	grep -qxF "$l" "$top/docs/BUILDING.md" && ok "docs/BUILDING.md has the $d line" ||
 		bad "docs/BUILDING.md lacks the $d line: $l"
 done
-sh "$hs" --distro fedora | grep -q "sudo dnf install -y git make curl moby-engine docker-cli docker-buildx" &&
+sh "$hs" --distro fedora | grep -q "sudo dnf install -y git make curl moby-engine docker-buildx" &&
 	ok "--distro fedora" || bad "--distro fedora"
 sh "$hs" --distro gentoo > /dev/null 2>&1; [ $? = 2 ] && ok "--distro of no list: exit 2" || bad "--distro gentoo"
 

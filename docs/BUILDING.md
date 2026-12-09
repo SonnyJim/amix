@@ -72,9 +72,9 @@ sudo apt-get update && sudo apt-get install -y git ca-certificates make curl doc
 sudo apt-get update && sudo apt-get install -y git ca-certificates make curl docker.io docker-cli docker-buildx
 # Debian 12: its docker.io (20.10) runs the published images, but has no buildx to build them here
 sudo apt-get update && sudo apt-get install -y git ca-certificates make curl docker.io
-# Fedora (the names, not tested by us)
-sudo dnf install -y git make curl moby-engine docker-cli docker-buildx
-# Arch (the names, not tested by us)
+# Fedora 45
+sudo dnf install -y git make curl moby-engine docker-buildx
+# Arch
 sudo pacman -S --needed git make curl ca-certificates docker docker-buildx
 # then, on each
 sudo systemctl enable --now docker
@@ -91,7 +91,11 @@ missing, its daemon is not running, or you are not in the docker group.
 
 The lists are measured, not guessed: each started from the distribution's bare
 container image and gained one package at a time until a clone, make tools,
-tools/amix-cc, make recipes/grep and make dist ran. curl and docker-buildx are
+tools/amix-cc, make recipes/grep and make dist ran; `tools/bare-host-test
+<image>` installs exactly a list in a bare image and runs them again, and the
+weekly dist workflow does so for all four. Those runs drive the machine's own
+docker, so a distribution's docker service itself (the systemctl line) is
+not part of them; Debian 12's line is from its package versions alone. curl and docker-buildx are
 only for building the images here (`TOOLS_FROM_SOURCE=1`, or when the
 published ones cannot be pulled); a bare system has no CA certificates, so
 git cannot use https without ca-certificates; Debian 13's docker.io holds the

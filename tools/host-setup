@@ -16,7 +16,8 @@
 # The package lists are measured: each was found by starting from the bare
 # distribution image and adding one package at a time until a clone, make tools,
 # tools/amix-cc, make recipes/<name> and make dist ran (docs/BUILDING.md, What you
-# need). Everything else a build runs, it runs in the build containers.
+# need); tools/bare-host-test runs them again. Everything else a build runs, it
+# runs in the build containers.
 # Environment: CONTAINER, docker (default) or podman.
 set -u
 
@@ -43,14 +44,15 @@ distro() {
 }
 
 # pkgs DISTRO: the packages, measured on debian:stable (13), ubuntu:24.04, fedora:latest
-# (45) and archlinux:latest; curl and the buildx one only build the images here
+# (45) and archlinux:latest (Debian 12: by its package versions only); curl and
+# the buildx one only build the images here
 # (TOOLS_FROM_SOURCE=1, or when the published ones cannot be pulled)
 pkgs() {
 	case $1 in
 	debian) echo "git ca-certificates make curl docker.io docker-cli docker-buildx" ;;
 	debian12) echo "git ca-certificates make curl docker.io" ;;
 	ubuntu) echo "git ca-certificates make curl docker.io docker-buildx" ;;
-	fedora) echo "git make curl moby-engine docker-cli docker-buildx" ;;
+	fedora) echo "git make curl moby-engine docker-buildx" ;;
 	arch) echo "git make curl ca-certificates docker docker-buildx" ;;
 	*) echo "git make curl ca-certificates docker (with buildx)" ;;
 	esac
@@ -64,7 +66,7 @@ pkg() {
 		podman:*) echo podman ;;
 		*:debian) echo "docker.io docker-cli" ;;
 		*:debian12|*:ubuntu) echo docker.io ;;
-		*:fedora) echo "moby-engine docker-cli" ;;
+		*:fedora) echo moby-engine ;;
 		*) echo docker ;;
 		esac ;;
 	buildx) echo docker-buildx ;;
