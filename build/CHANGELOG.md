@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-09 — host-setup: the measured host packages and a first check; progress lines (a0c425f4, 11ca1a8f, bbb59613, cb1c6854, 24200bce, cc54f2f5, bd1f6420, 56bae07f)
+
+tools/host-setup prints, checks or installs the host packages a build needs, measured on bare Debian 13, Ubuntu 24.04, Fedora 45 and Arch images (Debian 12 by package versions); docs/BUILDING.md "What you need" opens with them and the README points there. make tools, make dist, make recipes, amix-cc and the image tools stop at once, naming the package or the fix, when docker is missing, not running or not the user's, or git, curl or buildx is missing; a missing docker is no longer taken for a failed pull. make dist and make tools say a line as each step, kernel, driver, kernel-space directory and package starts and ends, naming its log; built bytes are unchanged. A source whose site does not answer is one line when our copy is taken. docs/BUILDING.md has "Watching a build". dist.yml's bare-host job builds with only host-setup's list on the four bare images, weekly (tools/bare-host-test).
+
 ## 2026-12-09 — published package files keep their bytes; check-distfiles; make tools says what comes next (10f23d39, 1d9a87cd, aa36661d, 8663bd8a)
 
 make lock refuses a package file that a published lock names when its bytes differ: a rebuild that differs takes a new version. tools/check-distfiles checks every source pin's copy on amix-distfiles, weekly (the distfiles workflow) and in CI for changed pins; six copies that were missing are uploaded. make tools ends by saying the build images are ready and names the commands that use them. test-amix-cc's nested --fix test no longer runs live.
