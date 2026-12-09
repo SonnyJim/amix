@@ -29,6 +29,7 @@ repo=${1:-ghcr.io/amigaux/amix-toolchain}
 dist=${AMIX_IMAGE:-amix-toolchain:dist}
 media=${AMIX_MEDIA_IMAGE:-amix-toolchain:media}
 
+sh "$top/tools/host-setup" --need container || exit 1
 "$here/check-image" "$dist"
 "$here/extract-g14.sh" --check "$dist"
 "$here/container-media.sh" --check "$dist" "$media"

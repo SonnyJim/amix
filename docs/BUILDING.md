@@ -20,13 +20,94 @@ Run them from the top of the checkout. A relative path you give make dist
 (`SYSTEM`, `LOCK`, …) is read from there. `make dist` ends with `make dist: done;
 out/` and exits 0.
 
+## Compile your own program
+
+To compile a program of your own you need docker and nothing else: no clone of
+gcc14-cross-amix, no `make tools`. `tools/amix-cc` runs the GCC 14 cross compiler
+of the published build image (`toolchain/image.ref`, pulled by digest on first
+use, 3 GB), as you, in the current directory:
+
+```sh
+tools/amix-cc hello.c -o hello     # from the directory that holds hello.c
+file hello                         # ELF 32-bit MSB executable, Motorola m68k, 68020 ...
+```
+
+The script also works copied on its own. Without a checkout it is this one
+`docker run`:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work -w /work \
+  ghcr.io/amigaux/amix-toolchain@sha256:0d6d77095774a817ef4230d02275064f61d305f59194fa4d881c0ca1a8c1e872 \
+  m68k-elf-gcc -Dunix -D__unix -D__unix__ -D__svr4__ -DAMIX -D__AMIX -D__AMIX__ -Dm68k -D__m68k \
+  -m68020-60 -mno-strict-align -O2 -Wall -o hello hello.c
+```
+
+The flags are those our packages are built with. The code runs on a 68020 to
+68060 with a 68881/68882 or an 040/060 FPU, and the compiler never emits the
+64-bit multiply and divide that the 68060 lacks. The program needs only
+`/usr/lib/libc.so.1`, which every Amix box has, because the toolchain's runtime
+(C99 `snprintf` and friends) is linked into it. Two limits remain:
+- libc's own `printf` prints `%lld` wrong; use `snprintf` for 64-bit values.
+- A program that computes with floating point needs an FPU, or a kernel that
+  emulates one.
+
+`tools/test-amix-cc` tests the script.
+
+To get it onto the box, use FTP in binary mode (`ftp <box>`, `binary`,
+`put hello`). With the dropbear package installed, `scp hello root@<box>:` works
+too. Then run `chmod +x hello && ./hello` there. On the box itself, the
+compiler is the stock AT&T `cc` (`/usr/ccs/bin/cc`, an ANSI C89 compiler from
+1991, installed with the system); we ship no native GCC.
+
 ## What you need
 
-- **Linux on x86-64, with docker.** That is the supported build host. podman
-  (`CONTAINER=podman`) and other hosts, macOS included, are untested. The build
-  itself runs in an Ubuntu container, so the host's Linux distribution does not
-  matter. Your user must be able to run containers; the steps run in them as
-  you, not as root.
+A Linux machine on x86-64 with git, make and docker, and your user allowed to
+run containers. On these distributions, the commands that set one up (sudo for
+the system's part; the steps then run as you, not as root):
+
+```sh
+# Ubuntu 24.04
+sudo apt-get update && sudo apt-get install -y git ca-certificates make curl docker.io docker-buildx
+# Debian 13
+sudo apt-get update && sudo apt-get install -y git ca-certificates make curl docker.io docker-cli docker-buildx
+# Debian 12: its docker.io (20.10) runs the published images, but has no buildx to build them here
+sudo apt-get update && sudo apt-get install -y git ca-certificates make curl docker.io
+# Fedora 45
+sudo dnf install -y git make curl moby-engine docker-buildx
+# Arch
+sudo pacman -S --needed git make curl ca-certificates docker docker-buildx
+# then, on each
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"    # then log out and in again
+docker run --rm hello-world        # as yourself, no sudo: docker works
+```
+
+`tools/host-setup` prints the lines for the machine it runs on (`--run` runs
+them), and `tools/host-setup --check` checks a machine before a build: the
+tools, that docker answers and you may use it, the disk, a full clone, and
+GitHub. make tools, make dist, make recipes/<name> and tools/amix-cc make the
+same check in their first second, and stop, naming the package, when docker is
+missing, its daemon is not running, or you are not in the docker group.
+
+The lists are measured, not guessed: each started from the distribution's bare
+container image and gained one package at a time until a clone, make tools,
+tools/amix-cc, make recipes/grep and make dist ran; `tools/bare-host-test
+<image>` installs exactly a list in a bare image and runs them again, and the
+weekly dist workflow does so for all four. Those runs drive the machine's own
+docker, so a distribution's docker service itself (the systemctl line) is
+not part of them; Debian 12's line is from its package versions alone. curl and docker-buildx are
+only for building the images here (`TOOLS_FROM_SOURCE=1`, or when the
+published ones cannot be pulled); a bare system has no CA certificates, so
+git cannot use https without ca-certificates; Debian 13's docker.io holds the
+daemon alone, and the `docker` command is docker-cli. Everything else the host
+runs (sh, awk, sed, tar, sha256sum) every distribution has; the build itself
+runs in the containers.
+
+Beyond that:
+
+- **Other hosts.** The build runs in an Ubuntu container, so the host's Linux
+  distribution matters only for these packages. podman (`CONTAINER=podman`),
+  rootless docker and other hosts, macOS included, are untested.
 - **A full clone**, not a shallow one (no `--depth`). A package's epoch, the time
   of every time stamp in it, is the last commit that changed its directory, so
   make dist reads the history and refuses a shallow clone. A kernel-space
@@ -51,11 +132,13 @@ out/` and exits 0.
   `AMIX_DISTFILES=<dir>` names a directory of distfiles to take first. What is
   fetched is kept in `out/cache`. The snapshot service answers 5xx at times, for
   minutes or longer. The two packages fetched before the image build fall back
-  to our copy on amix-distfiles; apt inside the image build tries 4 times, 2
-  minutes apart. If the service is down longer than that, `make tools` stops,
+  to our copy on amix-distfiles, and say so in one line (`snapshot.ubuntu.com
+  did not answer (…); took our copy: …`); a source whose site is down is
+  taken the same way. apt inside the image build tries 4 times, 2 minutes
+  apart; its `503 Service Unavailable` lines are those tries. If the service is down longer than that, `make tools` stops,
   and running it again later goes on. Docker's layer cache keeps a built step,
   so after the first `make tools` on a machine apt is rarely run again.
-- Nothing else on the host: no cross compiler, no Amiga, no Kickstart.
+- Nothing else: no cross compiler, no Amiga, no Kickstart.
 
 ## The system files: amix-system
 
@@ -128,6 +211,36 @@ steps still run, and make dist names its gaps at the end and exits 3.
 `make` itself turns any failure of its recipe into its own exit 2, so scripts
 should call `sh build/dist.sh dist`, which exits 0, 1 (failed) or 3 (a gap).
 
+### Watching a build
+
+A build is quiet by design: what each package's build prints goes to its log,
+and the terminal shows one line as each step, kernel, driver, kernel-space
+directory and package starts, and one as it ends:
+
+```
+=== make dist: userland (7 of 12)
+userland: 39 package(s); each one's build log is out/build/userland/<name>.log; follow the newest with:
+  tail -f "$(ls -t out/build/userland/*.log | head -1)"
+userland: python3 (23 of 39) ...; log out/build/userland/python3.log
+pkg build/userland/pkg/python3-3.11.18-7.pkg md5 … size …
+userland: python3 done in 4 min 12 s
+```
+
+A line that ends in `...` is the one working now; on a slow machine a package
+can take a long time (python3, the X11, Motif and CDE packages most). The logs:
+
+| Step | Log |
+|---|---|
+| kernel-k30, kernel-k46 | `out/build/kernel-k30.log`, `out/build/kernel-k46.log` |
+| drivers | `out/build/driver-<name>.log` |
+| userland, `make recipes/<name>` | `out/build/userland/<name>.log` (`<name>-shared.log` for a shared variant) |
+| kit, modules, kspace, apkg, catalogs, release, media, lock | the terminal |
+
+`docker ps` shows the step's container, and `docker stats` whether it is busy.
+A failure ends with a `[FAIL]` line that names what failed and its log, after
+the last 20 lines of that log, and make dist says `make dist: stopped at
+<step>`. A `[MISSING]` line is a gap (above), not a failure.
+
 ### A public rebuild: RELEASE_PUBLIC=1
 
 The `release` and `media` steps run a content check (`tools/release-check`).
@@ -136,7 +249,9 @@ It takes two lists the maintainers keep outside this repository:
 - `ROM_MANIFEST`, the register of Kickstart ROMs that must never ship;
 - `PRIVACY_PATTERNS`, the names that must never appear.
 
-Without them, and without `RELEASE_PUBLIC=1`, those steps stop with a gap.
+Without them, and without `RELEASE_PUBLIC=1`, `make dist` stops before its
+first step and names the command to run instead; `make release` or `make media`
+alone stops with a gap.
 `RELEASE_PUBLIC=1` runs the check's public tests only: Kickstart headers,
 known-bad modules, private addresses, credentials. The lists only stop a
 release; they never change what is built, so a public rebuild gives the same
