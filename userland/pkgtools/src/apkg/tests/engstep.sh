@@ -32,6 +32,7 @@ MODE=$WORK/mode
 STOCKMODE=$WORK/stockmode
 SP=$R/var/sadm/pkg
 C=$R/var/sadm/install/contents
+CD=$R/var/sadm/install
 SAVE=$R/var/apkg/engsave
 mkdir -p "$WORK/repo/pkgs" "$WORK/bin" "$R/etc" "$R/var/apkg" \
          "$R/var/sadm/install" "$SP" "$R/usr/sbin"
@@ -74,7 +75,12 @@ rm -rf "$SP/\$p" "$SP/.save.\$p"; mkdir -p "$SP/\$p/save"
 printf 'PKG=%s\nVERSION=1.12.12\n' "\$p" > "$SP/\$p/pkginfo"
 printf 'pspool of 1.12.12\n' > "$SP/\$p/save/pspool"
 EOF
-# the installed engine: ok lays it; cut zeroes the contents file (its size
+# the installed engine (it starts an empty contents file when there is
+# none, as vcfile() does): ok lays it; cutmv stops after mv_pkgdirs (the
+# old record in .save.<pkginst>, ckpkgdirs' empty one in place); cutsw in
+# its contents swap (t.contents part written, s.contents linked); cutend
+# after it laid everything and removed its lock, before quit() removed
+# .save.<pkginst>; these three leave the engine working; cut zeroes the contents file (its size
 # kept), moves the old record to .save.<pkginst> and leaves a cut-short
 # instance (an overwrite of another version), breaks the engine (crash
 # from now on) and cuts the power (kills apkg and itself); crash: a bus
@@ -84,8 +90,16 @@ cat > "$WORK/bin/pkgadd" <<EOF
 for a; do p=\$a; done
 m=\$(cat $MODE)
 echo "engine-\$m \$p" >> $LOG
+[ -f "$C" ] || : > "$C"
 case \$m in
 ok)    sh $WORK/lay "\$p" ;;
+cutmv) mv "$SP/\$p" "$SP/.save.\$p"; mkdir -p "$SP/\$p/install" "$SP/\$p/save"
+       echo ok > $MODE; kill -KILL \$PPID \$\$ ;;
+cutsw) sed 's/ 10 1 1 APKGENG\$/ 12 1 1 APKGENG/' "$C" | head -c 300 > "$CD/t.contents"
+       rm -f "$CD/s.contents"; ln "$C" "$CD/s.contents"
+       echo ok > $MODE; kill -KILL \$PPID \$\$ ;;
+cutend) cp -r "$SP/\$p" "$SP/.save.\$p"; sh $WORK/lay "\$p"; mkdir -p "$SP/.save.\$p"
+       echo ok > $MODE; kill -KILL \$PPID \$\$ ;;
 cut)   n=\$(wc -c < "$C"); head -c \$n /dev/zero > "$C"
        mv "$SP/\$p" "$SP/.save.\$p"; mkdir -p "$SP/\$p"; : > "$SP/\$p/!I-Lock!"
        echo crash > $MODE
@@ -100,9 +114,16 @@ cat > "$WORK/stock-pkgadd" <<EOF
 #!/bin/sh
 for a; do p=\$a; done
 echo "stock \$p" >> $LOG
+[ -f "$C" ] || { : > "$C"; echo "## Software contents file initialized"; }
 if [ -f "$SP/\$p/!I-Lock!" ]; then
     rm -rf "$SP/\$p"
     echo "The installation of this package was previously terminated"; exit 4
+fi
+if [ "\$(cat $STOCKMODE)" = cutsw ]; then
+    echo ok > $STOCKMODE
+    sed 's/ 10 1 1 APKGENG\$/ 12 1 1 APKGENG/' "$C" > "$CD/t.contents"
+    mv "$C" "$CD/s.contents"
+    kill -KILL \$PPID \$\$
 fi
 if [ "\$(cat $STOCKMODE)" = cut ]; then
     echo ok > $STOCKMODE
@@ -245,6 +266,38 @@ for pt in aside stockcut stocklaid; do
     : > "$LOG"; plain
     check "$pt: the plain upgrade after it, rc 0" [ $rc -eq 0 ]
     check "$pt: whole, nothing left aside" whole
+done
+
+# 3d. the old engine's own cut-short states, in its order, and the stock
+#     pkgadd's swap with no contents file at all: each time one plain
+#     upgrade puts the copy back before any engine runs and ends whole
+for st in cutmv cutsw cutend stockswap; do
+    before
+    case $st in
+    stockswap) echo cut > "$MODE"
+               "$APKG" upgrade > /dev/null 2>&1 &
+               wait $! 2>/dev/null
+               echo cutsw > "$STOCKMODE" ;;
+    *)         echo $st > "$MODE" ;;
+    esac
+    "$APKG" upgrade > /dev/null 2>&1 &
+    wait $! 2>/dev/null
+    case $st in
+    cutmv)     check "$st: the old record in .save.APKGENG, an empty one in place" \
+                   eval '[ -f "$SP/.save.APKGENG/pkginfo" ] && [ ! -f "$SP/APKGENG/pkginfo" ] && [ -f "$SAVE/STEP" ]' ;;
+    cutsw)     check "$st: t.contents and s.contents left, the marker set" \
+                   eval '[ -f "$CD/t.contents" ] && [ -f "$CD/s.contents" ] && [ -f "$SAVE/STEP" ]' ;;
+    cutend)    check "$st: 1.12.12 laid, .save.APKGENG left, the marker set" \
+                   eval 'grep -q "^VERSION=1.12.12\$" "$SP/APKGENG/pkginfo" && [ -d "$SP/.save.APKGENG" ] && [ -f "$SAVE/STEP" ]' ;;
+    stockswap) check "$st: no contents file, s.contents and t.contents, the marker set" \
+                   eval '[ ! -e "$C" ] && [ -f "$CD/s.contents" ] && [ -f "$CD/t.contents" ] && [ -f "$SAVE/STEP" ]' ;;
+    esac
+    : > "$LOG"; plain
+    check "$st: the plain upgrade after it, rc 0" [ $rc -eq 0 ]
+    check "$st: the copy put back" grep -q '^apkg: the engine step was cut; restored' <<< "$OUT"
+    check "$st: whole" whole
+    check "$st: no contents file initialized empty" eval '! grep -q "contents file initialized" <<< "$OUT"'
+    rm -f "$CD/t.contents" "$CD/s.contents"
 done
 
 # 3c. without a marker, records a cut left aside and a whole record in
