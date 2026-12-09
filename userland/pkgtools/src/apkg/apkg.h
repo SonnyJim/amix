@@ -691,6 +691,9 @@ extern int engstep_begin(const struct conf *cf, long started);
 extern void engstep_end(const struct conf *cf);
 extern int engstep_recover(const struct conf *cf);
 extern void engstep_discard(const struct conf *cf);
+extern void engstep_aside(const struct conf *cf, const char *pkginst);
+extern void engstep_unaside(const struct conf *cf, const char *pkginst,
+                            int laid);
 extern void txn_free(struct txn *t);
 /* one package into the journal; staged = the datastream pkgadd gets
  * ("-" for a remove), source = the record's `source` (kernel space) */

@@ -1087,7 +1087,13 @@ falls back to
 when the default is missing, and for the engine package APKGENG when the
 pkgadd crashes while it installs it: a power cut during an engine update
 can leave the engine unable to run, and the stock pkgadd then lays it
-again; apkg says so in one line).  The stock
+again; apkg says so in one line).  The stock pkgadd does not lay a
+package over a whole instance of another version (\(lqUnable to determine
+whether to overwrite an existing package instance\(rq), so for that run
+apkg sets the APKGENG records aside in
+.B /var/apkg/engrec
+and removes them once the package is laid, or puts them back if it is not.
+The stock
 .B /usr/sbin/pkgadd
 refuses any package whose
 .B pkginfo
@@ -1489,6 +1495,9 @@ configuration; a conffile, kept by an upgrade when edited
 .B /var/apkg/engsave
 the copy kept around the engine step, and its marker
 .B STEP
+.TP
+.B /var/apkg/engrec
+the APKGENG records, set aside while the stock pkgadd lays APKGENG
 .TP
 .B /var/apkg/log
 what a recovery of the engine step did

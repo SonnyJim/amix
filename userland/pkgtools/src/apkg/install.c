@@ -949,7 +949,9 @@ static void txn_summary(const struct conf *cf, int upgrade,
  * (a bus error) before it can lay the engine again.  The stock
  * /usr/sbin/pkgadd lays it instead.  It refuses an instance an install
  * cut short and removes it while doing so, so a refusal is followed by
- * one more run, which installs it fresh.  1 when it is laid, 0 not. */
+ * one more run, which installs it fresh; a whole instance it does not
+ * overwrite, so that one is set aside first (engstep.c).  1 when it is
+ * laid, 0 not. */
 static int engine_fallback(const struct conf *cf, const char *pkgadd,
                            const char *file, const char *pkginst, int ow)
 {
@@ -970,9 +972,11 @@ static int engine_fallback(const struct conf *cf, const char *pkgadd,
     printf("apkg: %s crashed (signal %d); installing %s with %s\n",
            pkgadd, sig, pkginst, stock);
     fflush(stdout);
+    engstep_aside(cf, pkginst);
     rc = run_pkgadd(cf, stock, file, pkginst, ow);
     if (rc > 0 && g_cmdsig == 0)
         rc = run_pkgadd(cf, stock, file, pkginst, ow);
+    engstep_unaside(cf, pkginst, rc == 0);
     if (rc != 0)
         say_signal(stock);
     free(stock);

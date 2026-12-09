@@ -66,8 +66,9 @@ cat > "$WORK/bin/pkgrm" <<EOF
 echo "pkgrm \$*" >> $LOG
 exit 0
 EOF
-# the stock pkgadd: refuses a cut-short instance and removes it, as the
-# 2.1c one does; installs otherwise
+# the stock pkgadd: refuses a cut-short instance and removes it, and a
+# whole instance of another version, as the 2.1c one does; installs
+# otherwise.  stock-refuse refuses every run.
 cat > "$WORK/stock-pkgadd" <<EOF
 #!/bin/sh
 echo "stock \$*" >> $LOG
@@ -77,11 +78,18 @@ if [ -f "$R/var/sadm/pkg/\$p/!I-Lock!" ]; then
     echo "pkgadd: ERROR: previously terminated installation of <\$p>"
     exit 4
 fi
+if [ -f "$R/var/sadm/pkg/\$p/pkginfo" ] &&
+   ! grep -q '^VERSION=1.12.12\$' "$R/var/sadm/pkg/\$p/pkginfo"; then
+    echo "Unable to determine whether to overwrite an existing package"
+    echo "instance, or add a new instance."
+    exit 5
+fi
 mkdir -p "$R/var/sadm/pkg/\$p"
 printf 'PKG=%s\nVERSION=1.12.12\n' "\$p" > "$R/var/sadm/pkg/\$p/pkginfo"
 exit 0
 EOF
-chmod +x "$WORK/bin/"* "$WORK/stock-pkgadd"
+printf '#!/bin/sh\necho "stock $*" >> %s\nexit 5\n' "$LOG" > "$WORK/stock-refuse"
+chmod +x "$WORK/bin/"* "$WORK/stock-pkgadd" "$WORK/stock-refuse"
 
 conf() {    # conf <engine pkgadd>
     cat > "$R/etc/apkg.conf" <<EOF
@@ -93,7 +101,8 @@ admin=$R/var/apkg/admin
 EOF
 }
 reset() {
-    rm -rf "${R:?}/var/sadm/pkg/"* "$R/var/apkg/txn"* "$R/usr/sbin/pkgadd" "$R/var/apkg/engsave"
+    rm -rf "${R:?}/var/sadm/pkg/"* "$R/var/apkg/txn"* "$R/usr/sbin/pkgadd" "$R/var/apkg/engsave" \
+           "$R/var/apkg/engrec"
     : > "$LOG"
 }
 calls() { grep -c "^$1 " "$LOG"; }
@@ -145,6 +154,35 @@ check "no copy: rc 0 after the fallback" [ $rc -eq 0 ]
 check "no copy: the stock pkgadd ran twice (refusal, then install)" [ "$(calls stock)" -eq 2 ]
 check "no copy: APKGENG installed, no lock" \
     eval '[ -f "$R/var/sadm/pkg/APKGENG/pkginfo" ] && [ ! -f "$R/var/sadm/pkg/APKGENG/!I-Lock!" ]'
+
+# 2c. a whole 1.12.10 record (the copy put back after a cut): the stock
+#     pkgadd does not overwrite it, so it is set aside and a fresh one laid
+old() { mkdir -p "$R/var/sadm/pkg/APKGENG/save"
+        printf 'PKG=APKGENG\nVERSION=1.12.10\n' > "$R/var/sadm/pkg/APKGENG/pkginfo"; }
+reset; cp "$WORK/stock-pkgadd" "$R/usr/sbin/pkgadd"; old
+OUT=$("$APKG" upgrade 2>&1); rc=$?
+check "whole record: rc 0 after the fallback" [ $rc -eq 0 ]
+check "whole record: the stock pkgadd ran once, refusing nothing" [ "$(calls stock)" -eq 1 ]
+check "whole record: 1.12.12 laid, nothing left aside, no copy" \
+    eval 'grep -q "^VERSION=1.12.12\$" "$R/var/sadm/pkg/APKGENG/pkginfo" &&
+          [ ! -e "$R/var/apkg/engrec" ] && [ ! -e "$R/var/apkg/engsave" ]'
+
+# 2d. the stock pkgadd fails: the record set aside goes back
+reset; cp "$WORK/stock-refuse" "$R/usr/sbin/pkgadd"; old
+OUT=$("$APKG" upgrade 2>&1); rc=$?
+check "stock fails: the failure stands (rc 4)" [ $rc -eq 4 ]
+check "stock fails: the 1.12.10 record is back, nothing left aside" \
+    eval 'grep -q "^VERSION=1.12.10\$" "$R/var/sadm/pkg/APKGENG/pkginfo" &&
+          [ -d "$R/var/sadm/pkg/APKGENG/save" ] && [ ! -e "$R/var/apkg/engrec" ]'
+
+# 2e. one a cut left aside, no record in its place: back first, then laid
+reset; cp "$WORK/stock-pkgadd" "$R/usr/sbin/pkgadd"; old
+mv "$R/var/sadm/pkg/APKGENG" "$R/var/apkg/engrec"
+OUT=$("$APKG" install apkgeng 2>&1); rc=$?
+check "left aside: rc 0, 1.12.12 laid, nothing left aside" \
+    eval '[ $rc -eq 0 ] && grep -q "^VERSION=1.12.12\$" "$R/var/sadm/pkg/APKGENG/pkginfo" &&
+          [ ! -e "$R/var/apkg/engrec" ]'
+check "left aside: the stock pkgadd ran once" [ "$(calls stock)" -eq 1 ]
 
 # 3. another package: no fallback
 reset; cp "$WORK/stock-pkgadd" "$R/usr/sbin/pkgadd"

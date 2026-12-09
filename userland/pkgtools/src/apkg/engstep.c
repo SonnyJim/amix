@@ -484,6 +484,91 @@ void engstep_discard(const struct conf *cf)
     free(sd);
 }
 
+/* The stock pkgadd lays no package over a whole instance of another
+ * version: "Unable to determine whether to overwrite an existing package
+ * instance" (-n, instance=overwrite, the 2.1c one).  Before it lays the
+ * engine, a whole record goes aside to <var/apkg>/engrec, outside the
+ * records it scans, and it lays a fresh one; engstep_unaside() removes
+ * it when the package is laid and puts it back when not.  One a cut left
+ * goes back first when no whole record took its place. */
+static char *rec_aside(const struct conf *cf)
+{
+    char *d = dirname_of(cf->txnfile);
+    char *s = cat2(d, "/engrec");
+
+    free(d);
+    return s;
+}
+
+static int rec_whole(const struct conf *cf, const char *pkginst)
+{
+    char *pd = cat3(cf->sadmpkg, "/", pkginst);
+    char *pi = cat2(pd, "/pkginfo");
+    int r = file_exists(pi) && pkg_partial(cf, pkginst) == 0;
+
+    free(pi);
+    free(pd);
+    return r;
+}
+
+static void rec_back(const struct conf *cf, const char *pkginst)
+{
+    char *pd = cat3(cf->sadmpkg, "/", pkginst);
+    char *ra = rec_aside(cf);
+
+    if (file_exists(ra)) {
+        if (rec_whole(cf, pkginst))
+            (void)rm_tree(ra);
+        else {
+            if (file_exists(pd))
+                (void)rm_tree(pd);
+            if (rename_synced(ra, pd) != 0)
+                warnx2("cannot put the record %s back from %s", pd, ra);
+        }
+        fsync_dir_of(ra);
+    }
+    free(ra);
+    free(pd);
+}
+
+void engstep_aside(const struct conf *cf, const char *pkginst)
+{
+    char *pd;
+    char *ra;
+
+    if (opt_dryrun)
+        return;
+    rec_back(cf, pkginst);
+    if (!rec_whole(cf, pkginst))
+        return;
+    pd = cat3(cf->sadmpkg, "/", pkginst);
+    ra = rec_aside(cf);
+    if (rename_synced(pd, ra) != 0)
+        warnx2("cannot set the record %s aside in %s", pd, ra);
+    else
+        fsync_dir_of(pd);
+    free(ra);
+    free(pd);
+}
+
+void engstep_unaside(const struct conf *cf, const char *pkginst, int laid)
+{
+    char *ra;
+
+    if (opt_dryrun)
+        return;
+    if (!laid) {
+        rec_back(cf, pkginst);
+        return;
+    }
+    ra = rec_aside(cf);
+    if (file_exists(ra)) {
+        (void)rm_tree(ra);
+        fsync_dir_of(ra);
+    }
+    free(ra);
+}
+
 /* the engine step: APKGENG, laid by an engine other than the stock one */
 int engstep_applies(const struct conf *cf, const char *pkgadd,
                     const char *pkginst)

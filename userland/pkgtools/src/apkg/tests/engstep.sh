@@ -47,7 +47,7 @@ md5sum "$WORK/repo/catalog" > "$WORK/repo/catalog.md5"
 # the state before the step: other packages' lines, APKGENG 1.12.10's lines
 # (size field 10), its records with a save/ subdirectory
 before() {
-    rm -rf "${SP:?}/"* "$R/var/apkg/txn"* "${SAVE:?}" "$R/var/apkg/log"
+    rm -rf "${SP:?}/"* "$R/var/apkg/txn"* "${SAVE:?}" "$R/var/apkg/log" "$R/var/apkg/engrec"
     { for i in $(seq 1 400); do
           printf '/usr/lib/other/f%04d f none 0644 root bin 2%03d 7 7 OTHER\n' $i $((i % 1000))
       done
@@ -90,8 +90,9 @@ cut)   n=\$(wc -c < "$C"); head -c \$n /dev/zero > "$C"
 crash) kill -BUS \$\$ ;;
 esac
 EOF
-# the stock pkgadd: refuses a cut-short instance (and removes it) and a
-# contents file it cannot read, as the 2.1c one does; lays it otherwise
+# the stock pkgadd: refuses a cut-short instance (and removes it), a
+# contents file it cannot read and a whole instance of another version,
+# as the 2.1c one does; lays it otherwise
 cat > "$WORK/stock-pkgadd" <<EOF
 #!/bin/sh
 for a; do p=\$a; done
@@ -103,6 +104,10 @@ fi
 if tr -d '\\000' < "$C" | cmp -s - "$C"; then :; else
     echo "The following files are already installed on the system and are being"
     echo "used by another package:"; exit 4
+fi
+if [ -f "$SP/\$p/pkginfo" ] && ! grep -q '^VERSION=1.12.12\$' "$SP/\$p/pkginfo"; then
+    echo "Unable to determine whether to overwrite an existing package"
+    echo "instance, or add a new instance."; exit 5
 fi
 sh $WORK/lay "\$p"
 EOF
@@ -130,7 +135,7 @@ whole() {
     grep -q '1.12.12' "$SP/APKGENG/save/pspool" &&
     cmp -s "$C" "$WORK/contents.after" &&
     [ -f "$SP/OTHER/pkginfo" ] &&
-    [ ! -e "$SAVE" ] && [ ! -e "$R/var/apkg/txn" ] &&
+    [ ! -e "$SAVE" ] && [ ! -e "$R/var/apkg/txn" ] && [ ! -e "$R/var/apkg/engrec" ] &&
     [ ! -e "$SP/APKGENG.apkgold" ] && [ ! -e "$SP/APKGENG.apkgnew" ]
 }
 plain() { OUT=$("$APKG" upgrade 2>&1); rc=$?; }
