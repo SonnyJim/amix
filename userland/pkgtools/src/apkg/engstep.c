@@ -174,7 +174,7 @@ static int copy_tree(const char *src, const char *dst)
             rc = -1;
         else if (S_ISDIR(st.st_mode))
             rc = copy_tree(s, t);
-        else if (S_ISLNK(st.st_mode)) {
+        else if ((st.st_mode & S_IFMT) == S_IFLNK) {
             n = (int)readlink(s, lnk, sizeof(lnk) - 1);
             if (n < 0)
                 rc = -1;
