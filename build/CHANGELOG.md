@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-09 — make dist fetches a pinned amix commit a clone lacks (ffe9fe76, 1359dbab)
+
+make dist fetches a pinned amix commit a clone lacks (one branch, a fork) by its hash, from origin or the public amix, into out/cache/amix-repo, and stops naming the git fetch when it cannot. check-packages notes pins on another line and fails one in no branch of origin. BUILDING.md says so. Before, a clone of master alone stopped in kspace at zz9knet ("amix-dlm has no commit 8ec3a8d6").
+
 ## 2026-11-29 — the drivers step builds zz9knet (63d1afc1)
 
 make dist's drivers step builds kernel/drivers/zz9knet/module on both lines, beside a4091, z3660scsi, z3660eth and xsurf, and kspace rolls zz9knet30/zz9knet46-1.0.0-1 from it. CI runs zz9knet's host tests (docs/ci.md), and BUILDING.md's drivers row names it. test-dist 135/135.
