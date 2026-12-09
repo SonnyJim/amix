@@ -3,4 +3,4 @@
 # amix/gcc14-cross-amix/, that prefix removed), built by Containerfile from
 # the commit in gcc14-cross-amix.pin. toolchain/extract-g14.sh checks an image
 # against it; build/pkg/common/gcc14-pin.sh pins seven of its files.
-e27bb5e0817ec9aa8dad01ef983cb82b1623ec4225fed5b148cee6e6d700b4db
+1c678383737c3699e8cc913b4b6b7b6e3d7ab152ccb7a7826920383bd93a1020
