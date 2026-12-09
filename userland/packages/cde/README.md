@@ -196,6 +196,11 @@ run them, so their answers are kept here, from runs on Amix:
   feature headers among them), the `-l` libraries it links, and its run's arguments. A changed
   probe, header, flag or toolchain header is a new key with no answer: the build stops and names
   it. Nothing is reused that was not asked in the same words.
+- When it stops, each run with no answer is listed with its key and arguments (a JSON list), the
+  probe's name, its source as written and the preprocessed text its key was made from
+  (`ksh93-probes/src/KEY` and `KEY.i` in the build directory), and the recorded probe nearest it.
+  One with the same source as written means a header it includes or its flags differ: compare
+  `KEY.i` with the same probe's text from a green build.
 - `dtksh/answers` is text, for review: a comment that names the toolchain it was recorded with,
   then each probe, its source as iffe wrote it and where the build asked it, and each run of it:
   arguments, exit status, standard output and error (lines after `| `; other bytes as `\xNN`).

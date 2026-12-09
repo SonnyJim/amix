@@ -51,7 +51,8 @@ if [ -s "$STORE/getconf-missing" ]; then
 fi
 if [ -s "$STORE/missing" ]; then
 	echo "ksh93.sh: $(sort -u "$STORE/missing" | wc -l) probe runs have no answer (README.md, dtksh: record them):" >&2
-	sort -u "$STORE/missing" >&2
+	python3 -I "$here/probeans.py" missing "$PCC_ANSWERS" "$STORE" >&2 || sort -u "$STORE/missing" >&2
+	echo "ksh93.sh: the build's log: $STORE/cross.log; each line names a run: its key, then its arguments" >&2
 	exit 1
 fi
 grep -q '^make.*exit code\|^mamake.*exit code' "$K/arch/amix.m68k/lib/package/gen/make.out" && rc=1
