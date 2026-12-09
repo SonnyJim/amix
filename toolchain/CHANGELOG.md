@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-09 — one host gcc14 copy per pinned build (8cbbf48f)
+
+The host copy of the build container's gcc14 is out/toolchain/gcc14-<tree digest>: extract-g14.sh puts it there and build/pkg takes it from there, so a worktree on a line with another pin never takes another pin's copy or an older one.
+
 ## 2026-12-09 — gcc14 pinned to release-1.1 8f9dcdc; image.ref names its build images (aed69506, 0018d658)
 
 gcc14-cross-amix 8f9dcdc carries gcc-0004: combine no longer narrows a memory compare through a post-increment address. The whole 1.1 rebuilt with it differs only in python3's sre_ucs2_search and in amixbch14's build record; kernel space is identical, 41 of 41 packages. image.ref: dist @sha256:0d6d7709…, media @sha256:8a55a400… (gcc-cross-amix 33ebadc, gcc14-cross-amix 8f9dcdc, amix-system 988b0f8); tools/amix-cc and docs/BUILDING.md follow.
