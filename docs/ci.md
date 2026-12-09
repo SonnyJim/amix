@@ -9,8 +9,12 @@ finding to fix, not a gate.
 | Job | Step | Command |
 |-----|------|---------|
 | privacy | the privacy check over the new commits | `tools/ci-privacy-check` (`tools/privacy-check --range BASE..HEAD`) |
+| distfiles | the copies on amix-distfiles of the source pins the push or pull request changes | `tools/check-distfiles --since BASE` |
 | tests | the privacy check's self-test | `tools/test-privacy-check` |
 | tests | the release content check's self-test (directories, datastreams, ISOs, floppy and disk images, known-bad modules, and two ufs disk images fetched as distfiles) | `tools/test-release-check` |
+| tests | amix-cc's self-test (a stub in place of docker) | `tools/test-amix-cc` |
+| tests | check-distfiles' self-test (a stub in place of curl) | `tools/test-check-distfiles` |
+| tests | host-setup's self-test (stub os-release files and a stub docker; the install lines in docs/BUILDING.md are the script's) | `tools/test-host-setup` |
 | tests | kernel/dlm host tests | `make -C kernel/dlm test` |
 | tests | kernel/modules monsw host test | `make -C kernel/modules/monsw/module test` |
 | tests | kernel/modules ramdisk host test | `make -C kernel/modules/ramdisk/module test` |
@@ -19,12 +23,12 @@ finding to fix, not a gate.
 | tests | kernel/drivers z3660eth host test (its parameter parser) | `make -C kernel/drivers/z3660eth/module test` |
 | tests | kernel/drivers xsurf host tests | `make -C kernel/drivers/xsurf/module test` |
 | tests | kernel/drivers zz9knet host tests | `make -C kernel/drivers/zz9knet/module test` |
-| tests | build/pkg host tests (pkgmeta, the driver, the roll's normaliser) | `make -C build test` |
+| tests | build/pkg host tests (pkgmeta, the driver, the roll's normaliser); the carried lists of this checkout (`build/pkg/check-carried`) | `make -C build test` |
 | tests | pkgtools: the host engine, then its eight suites (apkg, the kbootset consumer, conffile end to end, the no-http variant, conffile, contents-fsck, migrate, the repository tools) | `PKGTOOLS_REQUIRE="objdump fakeroot compress engine" make -C userland/pkgtools test` |
 | tests | toolchain host tests (the distfile fetch, the m68k-gnu-bin shim, check-image, the image manifest) | `sh toolchain/test-tools` |
-| tests | userland/packages and userland/base/pkg: every package.sh; `INDEX.md` and `conf/` in userland/packages current | `make -C build check-packages` |
+| tests | userland/packages and userland/base/pkg: every package.sh; `INDEX.md` and `conf/` in userland/packages current; a published version's epoch has not moved (reads the full history); every published version the recipes no longer build has its `release/carried-*` line | `make -C build check-packages` |
 | kit | amix-system at its pin, checked | `system/fetch-amix-system DIR` |
-| kit | the build container (or the cached image) | `toolchain/container-build.sh DIR amix-toolchain:ci` |
+| kit | the published build container, when it is the checkout's pins; else built here (or the cached build) | `toolchain/image-pull --use dist toolchain/image.ref`, `toolchain/check-image`; else `toolchain/container-build.sh DIR amix-toolchain:ci` |
 | kit | the image's gcc14 is the pinned build (`toolchain/gcc14-cross-amix.tree`) | `toolchain/extract-g14.sh --check amix-toolchain:ci` |
 | kit | the dlm kit, its tests and every module, in the container | `toolchain/container-kit.sh amix-toolchain:ci` |
 | kit | the packaging harness selftests (68060 and gcc14 gates, one-version guard, the reproducible roll), in the container | `make -C build selftests` |
@@ -48,15 +52,20 @@ still runs the full check, local list included, from the pre-push hook.
 
 ## The kit job
 
-The kit job builds the build container of `toolchain/` from the two
-toolchain pins and the AMIX system files, then the dlm ABI kit for both
+The kit job takes the build container `toolchain/image.ref` names, by digest,
+as `make tools` gives it to every builder, when that image is this checkout's
+pins (`toolchain/check-image`, and its gcc14 against
+`toolchain/gcc14-cross-amix.tree`); so every push also tests the path an
+outside builder takes. A push that re-pins a toolchain or the system files,
+before the new images are published, builds the container here instead, from
+the two toolchain pins and the AMIX system files. Then it builds the dlm ABI kit for both
 kernel lines, its tests and both lines of every module in kernel/modules,
 all with the pinned compilers. The system files come from
 `amigaux/amix-system` at the commit in `system/amix-system.pin`, checked
 against `system/MANIFEST.sha256` and `system/SYMLINKS` before anything is
 built; the 68040/68060 port comes from `kernel/port/port.pin`.
 
-Building the container is most of the time, so the image is cached: a
+Building the container is most of the time, so a built image is cached: a
 `docker save` of it, compressed with zstd, under a key made from the files
 it is built from (`Containerfile`, the pins, `base-*.distfile`, `container-build.sh`
 and the `system/` pin, manifest and check). Any change to those builds a new image;
@@ -111,23 +120,82 @@ with `CONTAINER=podman`) and network access to GitHub and the GNU mirrors.
 
 ## The dist workflow
 
-`.github/workflows/dist.yml` is the proof of make dist, run by
-hand (workflow_dispatch). It fetches amix-system at its pin, takes the build
+`.github/workflows/dist.yml` is the proof of make dist. It runs on `master`
+only:
+
+- weekly, on Mondays at 04:23 UTC;
+- on every push to `master` that touches the build: `build/`, `userland/`,
+  `kernel/`, `toolchain/`, `system/`, `release/`, `media/`, the workflow
+  itself, or the content check the release and media steps run
+  (`tools/release-check`, `tools/privacy-check`, `tools/lib/`, its allow and
+  known-bad lists), or the host packages (`tools/host-setup`,
+  `tools/bare-host-test`). A push that changes only `CHANGELOG.md` files, or only
+  other files (`docs/`, the rest of `tools/`, the READMEs at the top), does not
+  start it. Other documents inside them do: the kit carries `kernel/dlm`'s, and a
+  commit in a package's directory moves that package's time stamps. A push
+  during a proof waits for it, and only the newest waiting push runs after it
+  (no proof is cancelled; a newer pending one replaces an older);
+- by hand (workflow_dispatch) before every release, and whenever a maintainer
+  wants one.
+
+The weekly run and a run by hand each have a group of their own, so a push
+neither waits for them nor replaces them.
+
+Like `ci.yml` it is not required for a push: a red run starts an
+investigation, it does not block anything. It fetches amix-system at its pin, takes the build
 container from the same cache as the kit job (the same key, so either job's
 image serves both), and runs `build/dist-proof`: make dist twice, from two
 clean clones of the commit at two different paths and on two filesystems, and
 the two locks compared. The second filesystem is a fresh ext4 in a sparse file,
 mounted for the job: its directory hash seed is its own, so a build that depends
 on the order a directory lists in fails here. Given a lock of record (`release/amix-<version>.lock`, the
-dispatch's `lock` input), each run is also checked against it. The release step
+dispatch's `lock` input), each run is also checked against it. A scheduled or
+pushed run has none: a lock of record names the commit it was built at and is
+committed after it, so no `HEAD` of `master` has its own; those runs compare
+their two locks with each other, and the summary says so. The release step
 runs as a public rebuild (`RELEASE_PUBLIC=1`, `docs/BUILDING.md`), with the stock
 packages from their release assets and no published tree, so its tree has no older
 versions. Only `media` may be a known gap, while an input it takes by sha256 is
 not to be had; a gap in any other step, or any other failure, fails the run. The summary lists each step and the lock's
 sha256, and after the proof the free space of both clones' filesystems, whatever the
 result. The locks, the step logs and the catalogs are kept as the run's `dist-proof`
-artifact. A cold image build reports its time in the summary. The job's
-limit is 345 minutes (the image build 210, the two make dist runs 180).
+artifact: `build/dist-proof` copies them into `proof/kept/<run>/`, and only
+that directory is uploaded, since `out/build` holds staging trees with
+directories only root may list. The step logs are also taken from the two run
+directories by name, in case the job is cut off before dist-proof copies them. A cold image build reports its time in the summary. The job's
+limit is 345 minutes (the image build 210, the two make dist runs 300).
+The proof job also writes `tools/host-setup --check` into the summary: the
+runner has the tools docs/BUILDING.md names, and many more.
+
+Beside it, the `bare-host` job tests that list itself: for each of
+`debian:stable`, `ubuntu:24.04`, `fedora:latest` and `archlinux:latest`,
+`tools/bare-host-test` starts the bare image, installs only what
+`tools/host-setup` names for it (no recommended packages), and as a user in the
+docker group runs `tools/host-setup --check`, a clone, `system/fetch-amix-system`,
+`make tools`, `tools/amix-cc` and `make recipes/grep`, driving the runner's
+docker through its socket. A list that has lost a package, or a distribution
+that has renamed one, shows here within a week. About 3 minutes an image.
+
+### A red run
+
+A red run is read the working day it happens, and a red run on `master` comes
+before new work. Each is one of three kinds, and the fix follows the kind:
+
+- **Our commit.** A change in this repository broke the build or made it
+  depend on the machine: the step log names the step, and the commit range
+  since the last green run holds the cause. It is fixed on `master` like any
+  release-line fault.
+- **The outside world changed.** Something the build fetches or runs on, and
+  does not pin, behaved differently: the runner's image, a site that was down,
+  the snapshot service, a kernel limit the runner sets otherwise. The build is
+  made independent of it where it can be; what a stranger could meet as well
+  gets a line in `docs/BUILDING.md`.
+- **The test is wrong.** The workflow or `build/dist-proof` judged a good build
+  bad (a timeout too short, a full disk of its own making, a check that no
+  longer fits). The workflow is fixed; nothing in the build changes.
+
+Before a release it is run by hand on the commit the release is made from,
+and that run must be green.
 
 The job records the runner's CPU model and CPU count, memory and disk space in
 the summary. Both clones run on that one runner, so the two locks say nothing
@@ -142,6 +210,39 @@ dispatch's `cold_image` input builds the image from scratch even when the cache
 has it, leaves the cache as it is, keeps `image/cached-vs-cold.diff`, and runs
 make dist in the new image.
 
+The image is the published one `toolchain/image.ref` names, by digest, the
+one `make tools` gives every builder, when it is this checkout's pins: so a
+green run says this commit builds the same bytes twice in the published
+image. A push that re-pins a toolchain or the system files before the new
+images are published, or a dispatch with `cold_image`, builds the image here
+from `toolchain/Containerfile` and the pins (or loads the cache of such a
+build) instead. The summary's first lines say which image the run used: the
+published one with its digest, or built here and why.
+
+Beside the proof, the `image-from-source` job builds both images from the pins
+on a runner with no layer cache and compares their toolchain files with the
+published images' (`make tools` with `TOOLS_FROM_SOURCE=1`): a green job says
+the recipe still builds what is published. The image's apt reads the Ubuntu
+snapshot service, which answers 5xx at times, for hours; a build stopped by
+that alone ends with a "snapshot service down" warning in the summary, not
+red, and says nothing either way. Any other failure is red.
+
 The container runs as the runner's uid, which has no name in the image:
 `build/dist.sh` mounts the image's passwd and group with the caller added,
 since the host pkgtools' smoke tests ask `id`.
+
+## The distfiles workflow
+
+A build takes each source from its original site, and when that fails from
+our copy, a release asset of `amigaux/amix-distfiles`; the sha256 pin decides
+either way. A copy that is missing is only noticed the day the original site
+is down, so `.github/workflows/distfiles.yml` checks every copy: weekly, on
+Mondays at 04:53 UTC, and by hand. It needs no build and takes a few minutes.
+`tools/check-distfiles` downloads each copy and compares it with its pin: a
+copy that is missing or has other bytes fails the run. It also asks each
+original for its first byte, and lists the ones that do not answer as
+warnings: those are the sources whose copy is carrying builds that week. The
+summary shows the failures and the warnings. The `distfiles` job of `ci.yml`
+runs the same check on the pins a push or pull request changes, so a new pin
+whose copy is not uploaded shows at once. Uploading a copy is a publish, done
+by a maintainer.

@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026-12-09 — check-packages: published versions are carried, and their epoch may not move (678fbeea, d3cb9151)
+
+Every published version the recipes no longer build has its carried-1.1 line (build/pkg/check-carried, in make test), and a published version's epoch may not move (pkgmeta epochs). The same checks as on the development line.
+
+## 2026-12-09 — carried-1.1 keeps the four versions the update replaces; dist proofs queue (ec3affff, f7d26455)
+
+release/carried-1.1 names kbootset-1.1.0.261206-49, amxbase-1.0-44, python3-3.11.18-6 and amixbch14-1.3-11, each with the commit of the first published lock whose run built it, so the lock keeps them when the 12-09 update replaces them. dist.yml: a push during a proof waits, and only the newest waiting push runs after it; no proof is cancelled.
+
+## 2026-12-09 — dist.yml: the proof runs in the published build image (424f93de)
+
+The dist proof runs make dist in the published build image when it is the checkout's pins, the image every builder gets, and says in the summary's first lines which image it used. A new image-from-source job builds both images from the pins and compares them with the published ones; a snapshot-service outage there is a warning, any other failure red. A push cancels an earlier push's proof; the weekly and by-hand runs are never cancelled.
+
+## 2026-12-09 — ci.yml's kit job takes the published build image; test fixes (bd4d889f, e4aa1064)
+
+ci.yml's kit job takes the published build image when it is the checkout's pins, the path every builder takes, and builds the image only for a re-pin; it had built from source after a cache miss and failed while snapshot.ubuntu.com answered 5xx. test-check-distfiles needs no git identity or config of the machine (it failed on CI runners). test-dist's stand-in make dist has the progress lines.
+
+## 2026-12-09 — host-setup: the measured host packages and a first check; progress lines (a0c425f4, 11ca1a8f, bbb59613, cb1c6854, 24200bce, cc54f2f5, bd1f6420, 56bae07f)
+
+tools/host-setup prints, checks or installs the host packages a build needs, measured on bare Debian 13, Ubuntu 24.04, Fedora 45 and Arch images (Debian 12 by package versions); docs/BUILDING.md "What you need" opens with them and the README points there. make tools, make dist, make recipes, amix-cc and the image tools stop at once, naming the package or the fix, when docker is missing, not running or not the user's, or git, curl or buildx is missing; a missing docker is no longer taken for a failed pull. make dist and make tools say a line as each step, kernel, driver, kernel-space directory and package starts and ends, naming its log; built bytes are unchanged. A source whose site does not answer is one line when our copy is taken. docs/BUILDING.md has "Watching a build". dist.yml's bare-host job builds with only host-setup's list on the four bare images, weekly (tools/bare-host-test).
+
+## 2026-12-09 — published package files keep their bytes; check-distfiles; make tools says what comes next (10f23d39, 1d9a87cd, aa36661d, 8663bd8a)
+
+make lock refuses a package file that a published lock names when its bytes differ: a rebuild that differs takes a new version. tools/check-distfiles checks every source pin's copy on amix-distfiles, weekly (the distfiles workflow) and in CI for changed pins; six copies that were missing are uploaded. make tools ends by saying the build images are ready and names the commands that use them. test-amix-cc's nested --fix test no longer runs live.
+
+## 2026-12-09 — make dist stops at once; the dist proof keeps its files (790b1145, 5466512c, f14fe6ed, 44da4467)
+
+make dist stops before its first step, naming the command, when it has neither the content check's two lists nor RELEASE_PUBLIC=1, or no amix-system checkout; it used to build for an hour and then gap at release and media. The dist proof copies its logs, locks and catalogs into kept/ and the artifact uploads only that and the step logs by name (the globs had hit root-only directories in the media staging tree). The push trigger no longer includes docs/BUILDING.md and includes the release content check's files in tools/. test-amix-cc --fix writes image.ref's digest into amix-cc and docs/BUILDING.md. docs/ci.md says the runner's image is its own build.
+
+## 2026-12-09 — tools/amix-cc: compile your own C program (35dbeaf5)
+
+tools/amix-cc compiles a C program for Amix with only docker, using the published build image and our packages' flags. docs/BUILDING.md "Compile your own program" covers compiling, copying the program to the box and running it; the README points to it. test-amix-cc runs in CI. Proven on the 1.1 k30 and k46 base images.
+
+## 2026-12-09 — the dist workflow runs weekly and on build pushes (ed138108)
+
+.github/workflows/dist.yml (make dist twice from two clean clones on a GitHub runner, locks compared) ran by hand only, last on 2026-11-07. It now also runs every Monday and on every push to master that touches the build (build, userland, kernel, toolchain, system, release, media, the workflow itself, docs/BUILDING.md; not a push of CHANGELOG.md files alone). It is not a required check: a red run starts an investigation. Scheduled and pushed runs take no lock of record and compare the two runs with each other. The proof step may take 300 minutes. docs/ci.md says when it runs and how a red run is classed.
+
+## 2026-12-09 — make dist fetches a pinned amix commit a clone lacks (ffe9fe76, 1359dbab)
+
+make dist fetches a pinned amix commit a clone lacks (one branch, a fork) by its hash, from origin or the public amix, into out/cache/amix-repo, and stops naming the git fetch when it cannot. check-packages notes pins on another line and fails one in no branch of origin. BUILDING.md says so. Before, a clone of master alone stopped in kspace at zz9knet ("amix-dlm has no commit 8ec3a8d6").
+
 ## 2026-11-29 — the drivers step builds zz9knet (63d1afc1)
 
 make dist's drivers step builds kernel/drivers/zz9knet/module on both lines, beside a4091, z3660scsi, z3660eth and xsurf, and kspace rolls zz9knet30/zz9knet46-1.0.0-1 from it. CI runs zz9knet's host tests (docs/ci.md), and BUILDING.md's drivers row names it. test-dist 135/135.

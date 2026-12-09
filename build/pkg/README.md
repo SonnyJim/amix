@@ -107,6 +107,8 @@ build/pkg/pkgmeta index <packages dir>... [-o FILE] [--check]
 build/pkg/pkgmeta stock-pages <stock /usr/share/man/whatis>
 build/pkg/pkgmeta guard <catalog>|<directory of .pkg>...
 build/pkg/pkgmeta dirs <prototype>|<tree>...
+build/pkg/pkgmeta epochs <packages dir>... --release <release dir> [--lock <lock>]...
+build/pkg/pkgmeta carried <packages dir>... --release <release dir> --kernel <kernel dir> --apkg <build-packages.sh>
 ```
 
 - `check` also reads the prototype. It refuses an object outside `PREFIX`,
@@ -153,6 +155,35 @@ build/pkg/pkgmeta dirs <prototype>|<tree>...
   tracked files, never build output (a cut's whole old tree under
   `kernel/port/build/cuts`), and refuses when git cannot list them. `check-packages` runs it on
   `kernel/`, and so does make dist's kspace step.
+- `epochs` keeps a published version rebuilding to its published bytes. A
+  recipe whose file name (`<PKG>-<VERSION>-<PKGREV>.pkg`, or the shared
+  variant's) is a `pkg release/` line of a `release/amix-*.lock` (or of a
+  `--lock` file) or a `release/carried-*` line is refused unless `package.sh`
+  sets `SOURCE_EPOCH`, or the directory's last commit is the one that last
+  changed its `VERSION` or `PKGREV` line. A later commit, even to a README,
+  moves the epoch and so every time stamp of the datastream. The message
+  names the package and the commit, and the remedy: `SOURCE_EPOCH=` the
+  epoch of the commit that set the version (the published package's md5
+  decides). It reads the git history and refuses a shallow clone or a tree
+  outside a checkout rather than pass. `check-packages` runs it.
+- `carried` keeps `release/carried-<release>` whole. Every package file
+  that a `release/amix-*-published.lock` holds under `release/<release>`
+  (but the stock packages) and that the recipes no longer build needs a
+  carried line with the published sha256. The recipes are the packages
+  directories' `package.sh` (both variants), the kernel-space `pin.sh`
+  files under `--kernel` (read as text, never run), and pkgtools'
+  `VER_APKG` and `VER_ENG`: the versions they declare. A version that is
+  computed, set inside an `if`, or not a literal assignment at the start of
+  a line is named by file and line and refused, since what it sets cannot be
+  told without running it. A carried line for a file still built, or never
+  published, is refused too. Every problem is a `[FAIL] carried:` line, all
+  in one run; each missing line is printed in full, its commit that of the
+  first published lock whose own run built the file. So a version bump of a
+  published package fails at its own commit, not at the end of a make dist
+  on the published tree. It reads files only, in a fraction of a second.
+  `check-carried [TOP]` runs it on a checkout's own directories, and
+  `check-packages`, `make -C build test` (`tests/test-carried`) and the first
+  step of `build/nightly-dist` run that.
 - `pkginfo` is what the roll packs.
 - `catalog` prints the package's catalog v1 line, the one
   amix-packagemanager's `gen-catalog.py` writes for the rolled package:
@@ -171,8 +202,10 @@ build/pkg/pkgmeta dirs <prototype>|<tree>...
   `check-packages` uses them on `userland/packages` and `userland/base/pkg`
   together: every `package.sh` passes `check`, and `userland/packages`'
   `INDEX.md` and `conf/` (the fragments) are current. A directory that does
-  not exist is skipped; nothing is checked while neither holds a
-  `package.sh`.
+  not exist is a failure, and so is no `package.sh` in any of them: nothing
+  was checked. It also refuses a published version whose epoch has moved
+  (`pkgmeta epochs`, below), and a carried list that is not every published
+  version the recipes no longer build (`pkgmeta carried`).
 
 ## One version per name
 
@@ -202,7 +235,9 @@ are in this checkout:
   build container (`toolchain/README.md`). Unset, `GCA` is the
   `gcc-cross-amix` checkout beside the main working tree, and `G14` the
   container's gcc14 as `toolchain/extract-g14.sh` copies it, in the main
-  working tree's `out/toolchain/gcc14-cross-amix`. The harness's gcc14 pin
+  working tree's `out/toolchain/gcc14-<D>`, `<D>` the first 16 hex digits of
+  this checkout's `toolchain/gcc14-cross-amix.tree` (one copy per pinned
+  build: a worktree on a line with another pin never takes it). The harness's gcc14 pin
   must be the commit in `toolchain/gcc14-cross-amix.pin`, and a
   `gcc-cross-amix` checkout the commit in `toolchain/gcc-cross-amix.pin` (the
   container's copy is made from the pin and has no history);

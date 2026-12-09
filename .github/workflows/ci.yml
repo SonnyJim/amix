@@ -1,5 +1,6 @@
 # CI for amix: the privacy check over what a push or pull request adds, the
-# privacy check's self-test, the host tests that need no Amiga and no cross
+# source copies of the pins it changes (tools/check-distfiles), the privacy
+# check's self-test, the host tests that need no Amiga and no cross
 # compiler, and the dlm kit and modules built in the build container with
 # the pinned toolchains. Not required for merges. See docs/ci.md.
 name: ci
@@ -35,13 +36,31 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: tools/ci-privacy-check
 
+  distfiles:
+    name: source copies of changed pins
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the copies of the source pins this push or pull request changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base=$PR_BASE; else base=$PUSH_BEFORE; fi
+          tools/check-distfiles --since "$base"
+
   tests:
     name: host tests
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          fetch-depth: 0              # the apkg suite reads an earlier client from the history
+          fetch-depth: 0              # the apkg suite reads an earlier client, check-packages each package's epoch
           persist-credentials: false
       - name: host packages
         run: |
@@ -52,6 +71,12 @@ jobs:
         run: tools/test-privacy-check
       - name: release-check self-test
         run: tools/test-release-check
+      - name: amix-cc self-test
+        run: tools/test-amix-cc
+      - name: check-distfiles self-test
+        run: tools/test-check-distfiles
+      - name: host-setup self-test
+        run: tools/test-host-setup
       - name: kernel/dlm host tests
         run: make -C kernel/dlm test
       - name: kernel/modules monsw host test
@@ -93,8 +118,23 @@ jobs:
           persist-credentials: false
       - name: amix-system at its pin, checked
         run: system/fetch-amix-system "$RUNNER_TEMP/amix-system"
+      # The image toolchain/image.ref names, by digest, as make tools gives it
+      # to every builder, when it is this checkout's pins (check-image and the
+      # gcc14 digest); else (a push that re-pins a toolchain) it is built here.
+      - name: take the published image
+        id: published
+        run: |
+          if ref=$(toolchain/image-pull --use dist toolchain/image.ref) &&
+             toolchain/check-image "$ref" && toolchain/extract-g14.sh --check "$ref"; then
+            docker tag "$ref" amix-toolchain:ci
+            echo "taken=true" >> "$GITHUB_OUTPUT"
+            echo "image: $ref, the published one (toolchain/image.ref)" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "image: toolchain/image.ref's is not this checkout's pins, or could not be taken: built here" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: restore the toolchain image
         id: image
+        if: steps.published.outputs.taken != 'true'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ runner.temp }}/toolchain-image
@@ -104,20 +144,20 @@ jobs:
       # before building the image from scratch.
       - name: restore the toolchain image, second try
         id: image2
-        if: steps.image.outputs.cache-hit != 'true'
+        if: steps.published.outputs.taken != 'true' && steps.image.outputs.cache-hit != 'true'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ runner.temp }}/toolchain-image
           key: ${{ steps.image.outputs.cache-primary-key }}
       - name: build the toolchain image
-        if: steps.image.outputs.cache-hit != 'true' && steps.image2.outputs.cache-hit != 'true'
+        if: steps.published.outputs.taken != 'true' && steps.image.outputs.cache-hit != 'true' && steps.image2.outputs.cache-hit != 'true'
         run: |
           toolchain/container-build.sh "$RUNNER_TEMP/amix-system" amix-toolchain:ci
           mkdir -p "$RUNNER_TEMP/toolchain-image"
           docker save amix-toolchain:ci | zstd -q -T0 -o "$RUNNER_TEMP/toolchain-image/image.tar.zst"
           ls -l "$RUNNER_TEMP/toolchain-image"
       - name: save the toolchain image
-        if: steps.image.outputs.cache-hit != 'true' && steps.image2.outputs.cache-hit != 'true'
+        if: steps.published.outputs.taken != 'true' && steps.image.outputs.cache-hit != 'true' && steps.image2.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ${{ runner.temp }}/toolchain-image
@@ -125,7 +165,7 @@ jobs:
       # One image is about 650 MB of the repository's 10 GB cache: once master
       # has saved a new one, the images of older keys go.
       - name: drop the superseded toolchain images
-        if: github.event_name == 'push' && steps.image.outputs.cache-hit != 'true' && steps.image2.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && steps.published.outputs.taken != 'true' && steps.image.outputs.cache-hit != 'true' && steps.image2.outputs.cache-hit != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           KEEP: ${{ steps.image.outputs.cache-primary-key }}
@@ -137,7 +177,7 @@ jobs:
               gh cache delete --repo "$GITHUB_REPOSITORY" "$id"
             done
       - name: load the toolchain image
-        if: steps.image.outputs.cache-hit == 'true' || steps.image2.outputs.cache-hit == 'true'
+        if: steps.published.outputs.taken != 'true' && (steps.image.outputs.cache-hit == 'true' || steps.image2.outputs.cache-hit == 'true')
         run: zstd -dc "$RUNNER_TEMP/toolchain-image/image.tar.zst" | docker load
       - name: the image's gcc14 is the pinned build
         run: toolchain/extract-g14.sh --check amix-toolchain:ci

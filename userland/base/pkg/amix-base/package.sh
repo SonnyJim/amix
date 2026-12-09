@@ -2,16 +2,17 @@
 NAME=amix-base
 PKG=amxbase
 VERSION=1.0
-PKGREV=44
-SOURCE_EPOCH=1796581563   # -44's build of record (2026-12-06 18:26:03 UTC), kept when only docs change
+PKGREV=49
+SOURCE_EPOCH=1796804180   # -49's build of record (2026-12-09 08:16:20 UTC), kept when only docs change
 SUMMARY="Amix base system: boot helpers, the network set-up, the base config files"
-DESC="rc.subr and /etc/rc.conf, ifup/ifdown over /etc/inet/interfaces, dlpi-mac, the DHCP hook, the new inetinit, the device-node and swap boot steps, the time sync (ntpsync), shutdown with its request to init seen through (initwait), the display set-up (xstart, with card probes), man, /etc/amigaux-release (the release this system is), the stock /etc base files as conffiles, and /etc/group with the audio group and the sound device's node /dev/audio"
+DESC="rc.subr and /etc/rc.conf, ifup/ifdown over /etc/inet/interfaces, dlpi-mac, the DHCP hook, the new inetinit, the device-node, mount (its guard against renumbered disks) and swap boot steps, the time sync (ntpsync), shutdown with its request to init seen through (initwait), the display set-up (xstart, with card probes), man, /etc/amigaux-release (the release this system is), the stock /etc base files as conffiles, and /etc/group with the audio group and the sound device's node /dev/audio"
 CATEGORY=system
 SET=base
 LICENSE=MIT
 STYLE=hooks
 TOOLCHAIN=gcc14
 ESSENTIAL=yes
+INSTALL_SCRIPTS="postinstall"   # the mount step's first record of the cards
 SYSTEM_PATHS="/usr/amix/bin /usr/lib/amix /usr/lib/inet /usr/sbin/ifup /usr/sbin/ifdown /usr/sbin/dlpi-mac /usr/sbin/ntpsync /usr/sbin/initwait /usr/sbin/shutdown /sbin/shutdown /dev/audio"
 # /etc/profile, /etc/inittab and /etc/default/login are built in stage from
 # the stock files: profile plus etc/profile.add, inittab plus the dlm line
