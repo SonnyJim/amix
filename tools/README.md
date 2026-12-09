@@ -6,6 +6,42 @@ files), the privacy check every push passes, and `dmamask`.
 
 Tools that run on the box itself are ordinary packages under `userland/`.
 
+## amix-cc
+
+`amix-cc` compiles a C program for Amix on a machine that has only docker
+(`tools/amix-cc hello.c -o hello`). It runs `m68k-elf-gcc` from the published
+build image named by `toolchain/image.ref`, with our packages' flags, as the
+calling user, in the current directory. [docs/BUILDING.md](../docs/BUILDING.md#compile-your-own-program)
+says what the program needs on the box and how to get it there. `test-amix-cc`
+tests it with a stub in place of docker. With `AMIX_CC_LIVE=1`, it also
+compiles with the real image.
+
+## check-distfiles
+
+`check-distfiles` checks that every source pin has its copy on
+`amigaux/amix-distfiles`, the fallback a build takes when the original site is
+down. It walks the recipes' `package.sh`, a recipe's own `amix_fetch` calls and
+every `*.distfile`, and downloads each copy to compare it with the pin. A
+missing copy, or one with other bytes, fails; an original site that does not
+answer is a warning. `--since REV` checks only the pins changed since `REV`.
+`test-check-distfiles` tests it with a stub in place of curl. CI runs it weekly
+and on every change to a pin ([docs/ci.md](../docs/ci.md#the-distfiles-workflow)).
+
+## host-setup
+
+`host-setup` prints the commands that set up a Linux machine to build amix:
+the packages for Debian, Ubuntu, Fedora or Arch, the docker service and the
+docker group (`--run` runs them). `--check` checks a machine before a build:
+git, make, curl, docker answering and yours to use, buildx, the disk, a full
+clone and GitHub. `--need` is the first check make tools, make dist, make
+recipes/<name>, tools/amix-cc, image-pull, container-build.sh and
+publish-image make: it stops at once, naming the package, when a tool is
+missing, docker's daemon is not running, or you may not use it.
+`test-host-setup` tests it; `bare-host-test <image>` installs exactly a list in
+a distribution's bare container image and builds there (the weekly dist
+workflow runs it for Debian, Ubuntu, Fedora and Arch). The lists are in
+[docs/BUILDING.md](../docs/BUILDING.md#what-you-need).
+
 ## privacy-check
 
 `privacy-check` is the gate before anything reaches the public repository: it

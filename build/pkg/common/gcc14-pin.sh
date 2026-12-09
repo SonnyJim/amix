@@ -68,9 +68,12 @@ esac
 # libamixrt.so.1, errno set through the GOT, and environ and _environ
 # exported from every program (the specs): the specs and libamixrt.so.1
 # change, nothing else pinned here.
-AMIX_GCC14_COMMIT=276ef490a22a97f5ff8f22e5a6a84dbe0c77fa51
+# 8f9dcdc (2026-12-09; release-1.1): gcc-0004, combine no longer narrows a
+# memory compare through a post-increment address (wrong code: python3's
+# sre); cc1 changes (and cc1plus, lto1), nothing else pinned here.
+AMIX_GCC14_COMMIT=8f9dcdcee470e338fa2073a7e7db13357440f037
 AMIX_GCC14_PINS="\
-libexec/gcc/m68k-elf/14.2.0/cc1 10ee4bf556707d7f483fd36a848a4d211f6f696d42e6a5ea861992953b81a356
+libexec/gcc/m68k-elf/14.2.0/cc1 4a718410525d2909895a055a3b7c939443c3412ce07be8dbae9c089f21e78daa
 lib/gcc/m68k-elf/14.2.0/libgcc.a f271dcd62d64f1ddd334e2592106539cc936a60dc9dbfac5cedc5315de1523cb
 m68k-elf/lib/libamixc99.a 2b91d5062d35f4a6f324ee831b9979b301645f8eceafb0d5dbac51d3e5eb4d39
 lib/gcc/m68k-elf/14.2.0/specs 5f61d48351b44038352d51949a5f1a03212942fa203d5badeb0472b32aa44cc4

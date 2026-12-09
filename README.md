@@ -28,6 +28,10 @@ The full guide is
 [Building one package, the easy way](userland/packages/README.md#building-one-package-the-easy-way);
 its "A new package" part shows how to port your own software.
 
+To compile one C program of your own you need only docker:
+`tools/amix-cc hello.c -o hello`
+([Compile your own program](docs/BUILDING.md#compile-your-own-program)).
+
 ## Build it yourself
 
 `make dist` builds the whole release from this repository, every kernel,
@@ -41,9 +45,10 @@ make tools SYSTEM=../amix-system
 make dist  SYSTEM=../amix-system RELEASE_PUBLIC=1
 ```
 
-You need Linux on x86-64 with docker (podman and other hosts are untested), a
-full clone (not shallow), network for the first run, about 7 GB of disk, and
-time. `make tools` downloads the published build images (about 0.9 GB); with
+You need Linux on x86-64 with git, make and docker (the packages and commands
+for Debian, Ubuntu, Fedora and Arch are in [What you need](docs/BUILDING.md#what-you-need);
+`tools/host-setup` prints them for your machine), a full clone (not shallow),
+network for the first run, about 7 GB of disk, and time. `make tools` downloads the published build images (about 0.9 GB); with
 `TOOLS_FROM_SOURCE=1`, or when the download fails, it builds them, in about 19
 minutes on a 32-thread machine. `make dist` took 28 minutes there. Everything
 lands in `out/`. If `make tools` stops on a download, run it again later:

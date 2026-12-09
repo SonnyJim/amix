@@ -10,6 +10,7 @@
 # exits non-zero on any failure.
 
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -53,7 +54,8 @@ try:
               "userland/pkgtools/tools/repo/gen-catalog.py",
               "userland/pkgtools/tools/repo/deps.conf", "userland/pkgtools/tools/repo/names.conf",
               "userland/pkgtools/tools/repo/cats.conf", "userland/pkgtools/tools/repo/descs.conf",
-              "toolchain/gcc-cross-amix.pin", "toolchain/gcc14-cross-amix.pin", "toolchain/check-image"):
+              "toolchain/gcc-cross-amix.pin", "toolchain/gcc14-cross-amix.pin", "toolchain/check-image",
+              "tools/host-setup"):
         os.makedirs(os.path.dirname(os.path.join(top, f)), exist_ok=True)
         shutil.copy2(os.path.join(TOP, f), os.path.join(top, f))
     write(os.path.join(top, "system", "MANIFEST.sha256"), "")
@@ -76,6 +78,24 @@ try:
     base = {k: v for k, v in os.environ.items()
             if not k.startswith(("AMIX_", "GIT_")) and k not in ("SYSTEM", "GCA", "G14", "DIST_HOST", "STOCK",
                                                                  "RELEASE_PREVIOUS", "ROM_MANIFEST", "PRIVACY_PATTERNS")}
+    # a docker that answers and does nothing else, ahead of any real one; and a
+    # PATH that has every tool this one has but docker (and one without git)
+    okbin = os.path.join(tmp, "okbin")
+    write(os.path.join(okbin, "docker"), '#!/bin/sh\n[ "$1" = version ] && exit 0\nexit 1\n', 0o755)
+    base["PATH"] = okbin + ":" + base["PATH"]
+    base["OS_RELEASE"] = os.path.join(tmp, "os-release")	# the fixes named are Ubuntu's, on any host
+    write(base["OS_RELEASE"], 'ID=ubuntu\nID_LIKE=debian\nVERSION_ID="24.04"\n')
+    def path_without(*names):
+        d = os.path.join(tmp, "path-without-" + "-".join(names))
+        os.makedirs(d, exist_ok=True)
+        for p in base["PATH"].split(":")[1:]:
+            if not os.path.isdir(p):
+                continue
+            for f in os.listdir(p):
+                t = os.path.join(d, f)
+                if f not in names and not os.path.lexists(t) and os.access(os.path.join(p, f), os.X_OK):
+                    os.symlink(os.path.join(p, f), t)
+        return d
 
     def run(*steps, where=dist, cwd=None, **env):
         e = dict(base, SYSTEM=sysdir, DIST_HOST="1", GCA="/nonexistent/gca")
@@ -167,6 +187,8 @@ try:
     check("tools: no toolchain/image.ref: container-build, then extract-g14 --check on that image, "
           "then container-media, and it says it built them",
           rc == 0 and got == built and "building the images from source (no toolchain/image.ref)" in out, got + out)
+    check("tools: built from source, it also ends saying the images are ready",
+          "make tools: done; the build images are ready" in out, out)
     rc, out, got = tools(G14_RC="1")
     check("tools: a gcc14 digest the check refuses stops it before the media image",
           rc != 0 and "extract-g14.sh --check" in got and "container-media" not in got, got + out)
@@ -176,6 +198,41 @@ try:
     check("tools: with toolchain/image.ref, the published images are pulled and nothing is built",
           rc == 0 and got == "image-pull %s amix-toolchain:t amix-toolchain:media\n" % os.path.realpath(refs)
           and "are the published images" in out, got + out)
+    check("tools: it ends saying the images are ready, and names the commands that use them",
+          out.rstrip().endswith("tools/amix-cc hello.c -o hello            a C program of your own")
+          and "make tools: done; the build images are ready" in out
+          and "make dist SYSTEM=%s RELEASE_PUBLIC=1" % sysdir in out
+          and "make recipes/<name> SYSTEM=%s" % sysdir in out, out)
+    # the first check: docker missing, not answering or not ours stops it at
+    # once, and is never taken for a failed pull
+    nodocker = path_without("docker")
+    rc, out, got = tools(PATH=nodocker)
+    check("tools: no docker: one [FAIL] line and the install line, nothing pulled or built",
+          rc == 1 and "[FAIL] docker is not installed" in out and "apt-get install -y docker.io" in out
+          and "tools/host-setup" in out and got == "" and "building them from source" not in out,
+          out)
+    sockbin = os.path.join(tmp, "sockbin")
+    for name, msg in (("denied", "permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock"),
+                      ("down", "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?")):
+        write(os.path.join(sockbin, name, "docker"), '#!/bin/sh\necho "%s" >&2\nexit 1\n' % msg, 0o755)
+    rc, out, got = tools(PATH=os.path.join(sockbin, "denied") + ":" + nodocker)
+    check("tools: docker there but not ours: the docker group line, nothing pulled",
+          rc == 1 and "docker is installed, but" in out and "may not use it" in out
+          and 'usermod -aG docker "$USER"' in out and got == "", out)
+    rc, out, got = tools(PATH=os.path.join(sockbin, "down") + ":" + nodocker)
+    check("tools: docker there but its daemon down: systemctl enable --now docker, nothing pulled",
+          rc == 1 and "its daemon does not answer" in out and "systemctl enable --now docker" in out
+          and got == "", out)
+    rc, out, got = tools(PULL_RC="4")
+    check("tools: image-pull's exit 4 (this machine, not the pull) builds nothing",
+          rc == 1 and got.startswith("image-pull ") and "container-build" not in got
+          and "building them from source" not in out, got + out)
+    rc, out = run("kspace", DIST_HOST=None, PATH=nodocker)
+    check("a step outside the container with no docker: stops first, the install line",
+          rc == 1 and "[FAIL] docker is not installed" in out and "check-amix-system" not in out, out)
+    rc, out = run("kspace", PATH=path_without("git"))
+    check("a step with no git: stops first, naming git's package",
+          rc == 1 and "[FAIL] git is not installed" in out and "install -y git" in out, out)
     rc, out, got = tools(PULL_RC="1")
     check("tools: a pull that fails builds them from source, and says so",
           rc == 0 and got.startswith("image-pull ") and got.endswith(built)
@@ -196,8 +253,13 @@ try:
     os.remove(seen)
 
     rc, out = run("kspace", SYSTEM=os.path.join(tmp, "nothere"))
-    check("no system input: refused before any step",
-          rc == 1 and "no system input" in out and "MISSING" not in out, out)
+    check("no system input: refused before any step, naming the commands",
+          rc == 1 and "no amix-system checkout at %s" % os.path.join(tmp, "nothere") in out
+          and "system/fetch-amix-system ../amix-system\n" in out
+          and "make kspace SYSTEM=../amix-system\n" in out and "MISSING" not in out, out)
+    rc, out = run("dist", SYSTEM=os.path.join(tmp, "nothere"))
+    check("make dist with neither SYSTEM nor the lists: one command for both",
+          rc == 1 and "make dist SYSTEM=../amix-system RELEASE_PUBLIC=1\n" in out, out)
     write(os.path.join(top, "system", "MANIFEST.sha256"), "0" * 64 + "  usr/include/x.h\n")
     rc, out = run("kspace")
     check("a system input that does not match the manifest: refused",
@@ -341,6 +403,11 @@ PY
     check("kspace: every directory has its recipes: exit 0, dlm first, k30 and port before the modules",
           rc == 0 and "MISSING" not in out and [l for l in open(order).read().split("\n") if l.startswith("kernel/")]
           == ["kernel/dlm", "kernel/k30", "kernel/port", "kernel/modules/monsw", "kernel/drivers/a4091"], out)
+    check("kspace: a line as each directory starts (i of n) and as it ends, before its own output",
+          re.search(r"^kspace: kernel/dlm \(1 of 5\) \.\.\.$", out, re.M) is not None
+          and re.search(r"^kspace: kernel/drivers/a4091 \(5 of 5\) \.\.\.$", out, re.M) is not None
+          and re.search(r"^kspace: kernel/dlm done in \d+ s$", out, re.M) is not None
+          and out.index("kspace: kernel/k30 (2 of 5)") < out.index("kspace: kernel/k30 done in"), out)
     # a leftover directory git does not track (a removed driver's gitignored
     # build output, an untracked module) is no recipe: not named, not run
     write(os.path.join(top, "kernel", "drivers", ".gitignore"), "build/\n")
@@ -379,7 +446,7 @@ PY
     write(os.path.join(top, "kernel", "port", "port.pin"), "file://%s %s\n" % (portsrc, portc[:7]))
     rc, out = run("kspace")
     check("kspace: a port.pin with a short hash is refused before any recipe",
-          rc == 1 and "is not a full 40-digit commit hash" in out and "--- kernel/dlm" not in out, out)
+          rc == 1 and "is not a full 40-digit commit hash" in out and "kspace: kernel/dlm (" not in out, out)
     shutil.rmtree(os.path.join(top, "kernel"))
 
     # --- drivers: ours in kernel/drivers, the forks at their pins ---------------------
@@ -406,6 +473,9 @@ clean:
     write(os.path.join(top, "kernel", "drivers", "paula", "paula.pin"), "file://%s %s\n" % (fork, pc))
 
     rc, out = run("drivers/z3660scsi", GCA=gca)
+    check("drivers/<name>: a line as it starts, naming its log, and as it ends",
+          "drivers: z3660scsi (1 of 1) ...; log out/build/driver-z3660scsi.log\n" in out
+          and re.search(r"^drivers: z3660scsi done in \d+ s$", out, re.M) is not None, out)
     mods = os.path.join(top, "out", "modules")
     check("drivers/<ours>: built in kernel/drivers/<d>/module against this checkout's kit, both lines",
           rc == 0 and "module k30 z3660scsi " in out and "module k46 z3660scsi " in out
@@ -539,6 +609,20 @@ clean:
     shutil.rmtree(os.path.join(top, "out"))
 
     rc, out = run("dist")
+    check("dist without the content check's lists or RELEASE_PUBLIC: stops before any step, naming the command",
+          rc == 1 and "make dist SYSTEM=%s RELEASE_PUBLIC=1\n" % sysdir in out and "=== make dist" not in out, out)
+    lists = os.path.join(tmp, "a-list")
+    write(lists, "x\n")
+    rc, out = run("dist", ROM_MANIFEST=lists)
+    check("dist with one list of the two: stops before any step",
+          rc == 1 and "RELEASE_PUBLIC=1 for its public tests" in out and "=== make dist" not in out, out)
+    rc, out = run("dist", RELEASE_PUBLIC="1", PRIVACY_PATTERNS=os.path.join(tmp, "nosuch"))
+    check("dist with a list that is not there: stops before any step",
+          rc == 1 and "PRIVACY_PATTERNS=%s is not a file" % os.path.join(tmp, "nosuch") in out
+          and "=== make dist" not in out, out)
+    rc, out = run("dist", ROM_MANIFEST=lists, PRIVACY_PATTERNS=lists)
+    check("dist with both lists: the steps run", "=== make dist: kit" in out, out)
+    rc, out = run("dist", RELEASE_PUBLIC="1")
     check("dist: kit first, and stops at the first step that fails",
           rc != 0 and "=== make dist: kit" in out and "make dist: stopped at kit" in out
           and "=== make dist: kernel-k30" not in out, out)
@@ -546,7 +630,8 @@ clean:
     # dist's order, through a stand-in dist.sh: a gap (exit 3) does not stop it
     stand = os.path.join(tmp, "standin", "build", "dist.sh")
     real = open(dist).read()
-    i, j = real.index("dist_loop() {"), real.index("# --- outside the container")
+    # from say() and took(), which the loop's lines use, to the loop's end
+    i, j = real.index("# say: one line"), real.index("# --- outside the container")
     write(stand, 'case $1 in dist) ;; *) echo "ran $1"; case " ${GAPS:-} " in *" $1 "*) exit 3 ;; esac\n'
           '[ "$1" != "${FAILS:-}" ] || exit 1; exit 0 ;; esac\n' + real[i:j] + 'dist_loop\n')
     rc, out = run("dist", where=stand, GAPS="release media")
@@ -555,6 +640,10 @@ clean:
           and "make dist: done but for: release media" in out and "stopped at" not in out, out)
     rc, out = run("dist", where=stand)
     check("dist: no gap, exit 0", rc == 0 and "make dist: done; out/" in out, out)
+    check("dist: each step's line says which of the 12 it is, and its time when done",
+          "=== make dist: kit (1 of 12)\n" in out and "=== make dist: lock (12 of 12)\n" in out
+          and re.search(r"^=== make dist: kit done in \d+ s$", out, re.M) is not None
+          and "not found" not in out, out)
     rc, out = run("dist", where=stand, GAPS="media", FAILS="lock")
     check("dist: a refused lock is the end, even after a gap", rc == 1 and "stopped at lock" in out, out)
 
@@ -714,7 +803,7 @@ clean:
 
     fake = os.path.join(tmp, "bin", "docker")
     # the image's passwd and group, which name no one but root
-    write(fake, '#!/bin/sh\nif [ "$4" = cat ]; then\n'
+    write(fake, '#!/bin/sh\n[ "$1" != version ] || exit 0\nif [ "$4" = cat ]; then\n'
           '\tcase $5 in /etc/passwd) echo "root:x:0:0:root:/root:/bin/sh" ;; /etc/group) echo "root:x:0:" ;; esac\n'
           '\texit 0\nfi\nprintf "%s\\n" "$@" > "$DOCKER_ARGS"\n', 0o755)
     argf = os.path.join(tmp, "docker.args")
@@ -885,6 +974,8 @@ clean:
     pt = os.path.join(tmp, "proved")
     write(os.path.join(pt, "build", "dist.sh"), '''mkdir -p out
 case $1 in
+kit) mkdir -p out/build/media/core out/kspace; echo kit > out/build/kit.log; echo staged > out/build/media/core/m.log
+	echo catalog > out/kspace/catalog ;;
 media) if [ "${GAP_SILENT:-}" != media ]; then echo "[MISSING] media: not yet"; fi; exit 3 ;;
 release) if [ -n "${GAP_RELEASE:-}" ]; then echo "[MISSING] release: stock package core-2.1.pkg"; exit 3; fi ;;
 lock)
@@ -905,12 +996,21 @@ esac
     rc, out = prove()
     check("dist-proof: the same lock twice, exit 0", rc == 0 and "the two locks are identical" in out, out)
     check("dist-proof: the summary names the machine", "machine: " in out and " CPUs" in out, out)
+    kd = os.path.join(tmp, "pw1", "kept", "a")
+    kept = sorted(os.listdir(kd)) if os.path.isdir(kd) else []
+    check("dist-proof: kept/<run> holds the step logs, the lock, out/build's logs and the catalogs",
+          "step-kit.log" in kept and "out-lock" in kept and "out-build-kit.log" in kept
+          and "out-kspace-catalog" in kept and os.path.isdir(os.path.join(tmp, "pw1", "kept", "b")), " ".join(kept))
+    check("dist-proof: and nothing from below out/build",
+          not [k for k in kept if "media" in k and not k.startswith("step-")], " ".join(kept))
     check("dist-proof: and that one filesystem compared no directory order",
           "directory order not compared" in out, out)
     check("dist-proof: and the gaps it did not compare, in both runs",
           "not compared, known gaps: a/media b/media" in out, out)
     rc, out = prove(GAP_SILENT="media")
     check("dist-proof: an exit 3 with no [MISSING] line stops it", rc == 1 and "with no [MISSING] line" in out, out)
+    check("dist-proof: a run that stops still keeps its logs",
+          os.path.isfile(os.path.join(tmp, "pw%d" % pn[0], "kept", "a", "step-media.log")), out)
     rc, out = prove(GAP_RELEASE="1")
     check("dist-proof: a gap in a step that is in make dist stops it, even in both runs alike",
           rc == 1 and "release FAILED" in out and "the two locks are identical" not in out, out)
