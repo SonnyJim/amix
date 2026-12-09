@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-09 — gcc14 pinned to release-1.1 8f9dcdc; image.ref names its build images (aed69506, 0018d658)
+
+gcc14-cross-amix 8f9dcdc carries gcc-0004: combine no longer narrows a memory compare through a post-increment address. The whole 1.1 rebuilt with it differs only in python3's sre_ucs2_search and in amixbch14's build record; kernel space is identical, 41 of 41 packages. image.ref: dist @sha256:0d6d7709…, media @sha256:8a55a400… (gcc-cross-amix 33ebadc, gcc14-cross-amix 8f9dcdc, amix-system 988b0f8); tools/amix-cc and docs/BUILDING.md follow.
+
 ## 2026-11-22 — image.ref names the build images published from 3b3c8801 (eafaf23c)
 
 dist @sha256:d71226a5…, media @sha256:0e3c2627… (gcc-cross-amix 33ebadc, gcc14-cross-amix 276ef49, amix-system 988b0f8); make tools takes them by digest, and they compare equal to the images built here, every file alike (image-manifest). On 276ef49 every dynamically linked program re-rolls with environ and _environ exported, so packages re-rolled on it differ from bytes recorded under 9d13dcd; the VARIANT knob's unchanged-bytes check holds on the same toolchain.
