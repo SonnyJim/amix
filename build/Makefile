@@ -40,6 +40,7 @@ test:
 	python3 -I tests/test-dist
 	python3 -I tests/test-lock
 	python3 -I tests/test-together
+	python3 -I tests/test-carried
 	sh hosttools/gencat/tests/run.sh
 
 selftests:
