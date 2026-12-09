@@ -908,7 +908,7 @@ static int do_get(const char *url, const char *dest,
         free(u.path);
         return HTTP_ENET;
     }
-    if (rename(g_part, dest) != 0) {
+    if (rename_synced(g_part, dest) != 0) {
         warnx2("cannot rename %s to %s", g_part, dest);
         net_cleanup();
         free(u.path);

@@ -8,7 +8,9 @@
 # F_FREESP the free is ftruncate and every file system counts, so the steps
 # show under strace here: small / mid / big packages over http with
 # Content-Length and over http without it; the cached bytes stay the
-# repository's.  (file:// installs from the repository's own file.)
+# repository's.  (file:// installs from the repository's own file.)  A
+# directory apkg makes (the cache) is fsynced after its mkdir, and the
+# directory a file is renamed into after the rename.
 #
 # Copyright (c) 2026 Jussi Alanärä.  MIT license - see ../LICENSE.
 #
@@ -95,7 +97,7 @@ admin=$R/var/apkg/admin
 keepcache=1
 EOF
     "$APKG" update > "$WORK/$1.out" 2>&1 &&
-    strace -f -y -qq -o "$WORK/$1.st" -e trace=fsync,fcntl,ftruncate,rename \
+    strace -f -y -qq -o "$WORK/$1.st" -e trace=fsync,fcntl,ftruncate,rename,mkdir,mkdirat \
         "$APKG" install small mid big >> "$WORK/$1.out" 2>&1
 }
 # the lines of one cache file (the .part, a copy-through ~, the name)
@@ -127,9 +129,13 @@ for n in http nolen; do
     esac
     run $n "$repo"; rc=$?
     check "$n: install rc 0" [ $rc -eq 0 ]
+    check "$n: the cache directory made, then fsynced" eval \
+        'ml=$(grep -n "mkdir.*/var/apkg/cache\"" "$WORK/$n.st" | head -1 | cut -d: -f1); fl=$(grep -n "fsync([0-9]*<[^>]*/var/apkg/cache>)" "$WORK/$n.st" | head -1 | cut -d: -f1); [ -n "$ml" ] && [ -n "$fl" ] && [ "$fl" -gt "$ml" ]'
     check "$n: the cached bytes are the repository's" same
     check "$n: small: fsync only" fsync_only $n small-1.0
     check "$n: mid: last block freed, rewritten O_SYNC, then renamed" settled $n mid-1.0
+    check "$n: big: its directory fsynced after it is renamed into the cache" eval \
+        'rl=$(grep -n "rename(.*/var/apkg/cache/big-1.0.pkg\")" "$WORK/$n.st" | tail -1 | cut -d: -f1); fl=$(grep -n "fsync([0-9]*<[^>]*/var/apkg/cache>)" "$WORK/$n.st" | tail -1 | cut -d: -f1); [ -n "$rl" ] && [ -n "$fl" ] && [ "$fl" -gt "$rl" ]'
     if [ $n = nolen ]; then
         check "$n: big: copied through O_SYNC" copied_through $n big-1.0
     else

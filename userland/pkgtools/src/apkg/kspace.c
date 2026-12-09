@@ -992,7 +992,7 @@ int kpkg_write_record_fields(const struct conf *cf,
         warnx2("error writing %s", tmp);
         rc = EX_USAGE;
     }
-    if (rc == EX_OK && rename(tmp, path) != 0) {
+    if (rc == EX_OK && rename_synced(tmp, path) != 0) {
         warnx2("cannot rename %s to %s", tmp, path);
         rc = EX_USAGE;
     }

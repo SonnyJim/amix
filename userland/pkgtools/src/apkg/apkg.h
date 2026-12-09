@@ -680,6 +680,8 @@ extern void txn_clear(const struct conf *cf);
 /* a written stream's data on the disk before it is renamed or relied on */
 extern int sync_stream(FILE *fp, const char *path);
 extern void osync_big(FILE *fp, long size);
+extern int rename_synced(const char *from, const char *to);
+extern void fsync_dir_of(const char *path);
 extern void txn_free(struct txn *t);
 /* one package into the journal; staged = the datastream pkgadd gets
  * ("-" for a remove), source = the record's `source` (kernel space) */

@@ -212,7 +212,7 @@ int txn_save(const struct conf *cf, const struct txn *t)
                 p->source, p->reckey);
     }
     i = sync_stream(fp, tmp);
-    if (fclose(fp) != 0 || i != 0 || rename(tmp, cf->txnfile) != 0) {
+    if (fclose(fp) != 0 || i != 0 || rename_synced(tmp, cf->txnfile) != 0) {
         warnx2("cannot write the journal %s", cf->txnfile);
         unlink(tmp);
         free(tmp);
@@ -332,7 +332,38 @@ static int settle_copy(const char *path, long bsize)
     return rc;
 }
 
-int sync_stream(FILE *fp, const char *path)
+/* fsync the directory `path' is in: on the Amix ufs a directory that grew
+ * (a new entry needing a new block) has its new size and block address in
+ * its inode, which waits for the delayed update (~60 s); a cut then loses
+ * the entries in the new block.  fsync of a read-only descriptor writes it.
+ * A directory past its direct blocks is not covered on 1.1 (its indirect
+ * block, as for files): apkg's directories stay far below that. */
+void fsync_dir_of(const char *path)
+{
+    char *dir;
+    int fd;
+
+    dir = dirname_of(path);
+    fd = open(dir, O_RDONLY);
+    if (fd >= 0) {
+        (void)fsync(fd);
+        close(fd);
+    }
+    free(dir);
+}
+
+static int settle_stream(FILE *fp, const char *path);
+
+/* rename, then the target's directory on the disk (fsync_dir_of) */
+int rename_synced(const char *from, const char *to)
+{
+    if (rename(from, to) != 0)
+        return -1;
+    fsync_dir_of(to);
+    return 0;
+}
+
+static int settle_stream(FILE *fp, const char *path)
 {
     struct stat st;
     char *buf;
@@ -377,6 +408,14 @@ int sync_stream(FILE *fp, const char *path)
     /* the stream's own position is past the end it wrote: put it back */
     (void)fseek(fp, 0L, SEEK_END);
     return fsync_ok(fd);
+}
+
+int sync_stream(FILE *fp, const char *path)
+{
+    if (settle_stream(fp, path) != 0)
+        return -1;
+    fsync_dir_of(path);     /* its entry, made by this file's create */
+    return 0;
 }
 
 void txn_clear(const struct conf *cf)
