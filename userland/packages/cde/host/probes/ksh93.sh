@@ -6,7 +6,9 @@
 # (mamake, iffe, ...); then, with those first on PATH, for Amix, with pcc as
 # the compiler: every feature probe answers as it did on Amix (PCC_ANSWERS),
 # replayed (PCC_MODE=replay) or, for a probe the file has no answer to, run on
-# a box (record: prund.py at PCC_SOCK).  STORE: pcc's working files.
+# a box (record: prund.py at PCC_SOCK); libast's conf.sh asks getconf here, which
+# answers as dtksh/getconf (GETCONF_ANSWERS) recorded the build machine's, not
+# with this machine's limits.  STORE: pcc's working files.
 # SHOPTS: ksh's options, KSH93_SHOPTS of programs/dtksh/Makefile.am, which
 # dtksh is compiled with too.  The toolchain's environment (CC, AMIX_CFLAGS,
 # AMIX_GCC14_DECLS) is set.  KSH93_KEEPGOING=1: make -k, every error at once.
@@ -34,14 +36,19 @@ printf '#!/bin/sh\nexec gcc "$@"\n' > "$STORE/xbin/cc"
 chmod 755 "$STORE/xbin/cc"
 PCC_REAL="$CC $AMIX_CFLAGS -include $AMIX_GCC14_DECLS" PCC_DIR=$here PCC_STORE=$STORE
 export PCC_REAL PCC_DIR PCC_STORE
-: "${PCC_ANSWERS:?}" "${PCC_MODE:=replay}"
-export PCC_ANSWERS PCC_MODE
-rm -f -- "${STORE:?}/missing" "${STORE:?}/used"
+: "${PCC_ANSWERS:?}" "${PCC_MODE:=replay}" "${GETCONF_ANSWERS:=$here/../../dtksh/getconf}"
+export PCC_ANSWERS PCC_MODE GETCONF_ANSWERS
+rm -f -- "${STORE:?}/missing" "${STORE:?}/used" "${STORE:?}/getconf-missing"
 ( cd "$K" &&
 	PATH=$K/arch/$nat/bin:$K/bin:$STORE/xbin:$here:$PATH CC=pcc HOSTTYPE=amix.m68k &&
-	export PATH CC HOSTTYPE && unset IFFEFLAGS &&
+	CONF_getconf_ask=$here/getconf && export PATH CC HOSTTYPE CONF_getconf_ask && unset IFFEFLAGS &&
 	bin/package flat make ${KSH93_KEEPGOING:+-k} HOSTTYPE=amix.m68k CCFLAGS="$SHOPTS" ) > "$STORE/cross.log" 2>&1
 rc=$?
+if [ -s "$STORE/getconf-missing" ]; then
+	echo "ksh93.sh: getconf was asked $(sort -u "$STORE/getconf-missing" | wc -l) questions $GETCONF_ANSWERS has no answer to (README.md, dtksh: record them):" >&2
+	sort -u "$STORE/getconf-missing" >&2
+	exit 1
+fi
 if [ -s "$STORE/missing" ]; then
 	echo "ksh93.sh: $(sort -u "$STORE/missing" | wc -l) probe runs have no answer (README.md, dtksh: record them):" >&2
 	sort -u "$STORE/missing" >&2
