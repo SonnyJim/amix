@@ -415,6 +415,12 @@ D4EOF
 # refuses a verdict on one it cannot size; and scan060.py still runs as an
 # independent decoder: any hit it reports must be explained by scan060-g14.py
 # (inside a sized table, or at an odd address), or the gate fails.
+# A known limit: a table bounded by a compare and read through an address
+# register is sized without proof that the register holds the table.  It
+# could hide an instruction only if the register held another address and
+# the words after the jmp were code that also read as offsets into the
+# function; GCC does not emit that, and none is known in the published
+# packages (scan060-g14.py's docstring has the detail).
 amix_g14_scan3() {
 	_g3_s="$AMIX_PKG_COMMON/gcc14/scan060-g14.py"
 	if ! _g3_out=$(OBJDUMP="$OBJDUMP" python3 "$_g3_s" "$1" 2>&1); then

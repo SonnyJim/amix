@@ -43,8 +43,20 @@ Those rules that follow the index back from its load (a bit field, a byte
 or a word, a bias, a constant) read a `movew %pc@(T,...)' load first.  A
 dispatch they cannot size whose offsets come through an address register
 (`movew %aN@(0,%dI:l)') gets a second try with that load, kept only when
-%aN is shown to hold T (base_holds_table, as for a compare's bound): the
-words after the jmp are the table only if the offsets are read from them.
+%aN is shown to hold T (base_holds_table, as for a compare between the load
+and the jmp): the words after the jmp are the table only if the offsets are
+read from them.
+
+A KNOWN LIMIT.  A table bounded by a plain compare before the load and read
+through %aN is sized without proof that %aN holds T: GCC sets %aN to the
+table far before the dispatch, across loops and calls, where a short look
+back cannot follow it.  For this to hide an instruction, %aN would have to
+hold another address while the N+1 words after the jmp all read as offsets
+to even addresses in the function, and those words be code with a
+68060-unimplemented instruction in them, which the scan then takes as
+table data.  No known case: GCC reads the offsets through %aN only after
+loading the table's address into it, and none is known in the published
+packages.
 
 Then, like scan060.py, it re-disassembles only the code BETWEEN tables, so the
 stream re-synchronises after each one, and scans that listing by ENCODING:
