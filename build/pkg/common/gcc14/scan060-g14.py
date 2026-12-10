@@ -912,10 +912,12 @@ def entries_bound(data, secs, t, fstart, fend):
 
 def mask_bound(insns, j):
     """Entry count M+1 when insns[j] masks a data register with M = 2^k - 1:
-    `andi{b,w,l} #M,%dX', or `andl %dA,%dB' after a moveq #M into either --
-    switch (x & 7), e.g. Duff's device (perl 5.8.9's sdbm, Perl_ck_fun)."""
+    `andil #M,%dX', or `andl %dA,%dB' after a moveq #M into either --
+    switch (x & 7), e.g. Duff's device (perl 5.8.9's sdbm, Perl_ck_fun).
+    Only a long and: a byte or word one leaves the register's upper bits as
+    they were, and the dispatch indexes with all 32 (`%dI:l')."""
     mn, ops = insns[j][2], insns[j][3]
-    if not re.match(r"^andi?[bwl]$", mn):
+    if not re.match(r"^andi?l$", mn):
         return None
     m = re.match(r"^#(\d+),%d[0-7]$", ops)
     if m:

@@ -35,6 +35,7 @@
 #   - scan060-g14.py sizes byte-, bit-field-, bias- and constant-indexed
 #     tables read through an address register set to them, and refuses one
 #     whose register holds another address, is written after, or has no bound;
+#   - scan060-g14.py takes no byte or word and as a bound on a long index;
 #   - scan060-g14.py sizes a table with one instruction between its load and
 #     the jmp by the trusted-by-shape rule, and refuses one that writes the
 #     index, two, a call, and a branch landing there;
@@ -418,6 +419,10 @@ ok "amix_pkgroll refuses a payload with 040/060-only FPU forms, no datastream wr
 #   bfreg the width in a register: unsized;
 #   mask  `andil #255,%d0' only, 4 entries then an odd word: sized from
 #         its own entries, trusted by shape (a NOTE);
+#   bmask `andib #3,%d0' only: no bound, the upper 24 bits of the long
+#         index untouched: unsized;
+#   bwmask `andib #3,%d0 ; andil #255,%d0': the long and's 256, sized from
+#         its own entries, trusted by shape (a NOTE);
 #   load  `moveq #0,%d0 ; moveb 11(%sp),%d0', the same;
 #   sload `moveb 11(%sp),%d0', no zero-extension: unsized;
 #   zero  the mask, but the first table word is odd: no run, unsized;
@@ -425,7 +430,7 @@ ok "amix_pkgroll refuses a payload with 040/060-only FPU forms, no datastream wr
 #         stand, the four that do not land are reported;
 #   twolevel the offsets loaded from another table, `movew @(swt,%d0:l:2)':
 #         refused even with a bound check.
-sw_probe() {	# sw_probe <name> <shape: fp mem bias const badbias bf bfreg mask load sload zero cmpmask twolevel> <extra asm string or empty>
+sw_probe() {	# sw_probe <name> <shape: fp mem bias const badbias bf bfreg mask bmask bwmask load sload zero cmpmask twolevel> <extra asm string or empty>
 	{
 		printf '%s\n' 'int sw_sel;'
 		printf '%s\n' '__asm__(".text\n.globl swp\n.type swp,@function\nswp:\n"'
@@ -456,6 +461,8 @@ sw_probe() {	# sw_probe <name> <shape: fp mem bias const badbias bf bfreg mask l
 			bf) printf '%s\n' '	"\tbfextu 8(%sp){#2:#3},%d0\n\tandi.l #255,%d0\n"' ;;
 			bfreg) printf '%s\n' '	"\tmoveq #3,%d1\n\tbfextu 8(%sp){#2:%d1},%d0\n"' ;;
 			mask|zero) printf '%s\n' '	"\tmove.l 8(%sp),%d0\n\tandi.l #255,%d0\n"' ;;
+			bmask) printf '%s\n' '	"\tmove.l 8(%sp),%d0\n\tandi.b #3,%d0\n"' ;;
+			bwmask) printf '%s\n' '	"\tmove.l 8(%sp),%d0\n\tandi.b #3,%d0\n\tandi.l #255,%d0\n"' ;;
 			cmpmask) printf '%s\n' '	"\tmove.l 8(%sp),%d0\n\tcmp.b #7,%d0\n\tbhi.w 9f\n\tandi.l #255,%d0\n"' ;;
 			load) printf '%s\n' '	"\tmoveq #0,%d0\n\tmove.b 11(%sp),%d0\n"' ;;
 			sload) printf '%s\n' '	"\tmove.b 11(%sp),%d0\n"' ;;
@@ -598,6 +605,22 @@ if out=$(python3 "$G14S" --objdump "$OBJDUMP" "$T/sw-w-sload-a"); then
 fi
 echo "$out" | grep 'no bound check found' >/dev/null || fail "scan060-g14.py on the unextended-byte table read through %a3: $out"
 ok "scan060-g14.py sizes byte-, bit-field-, bias- and constant-indexed tables read through %a3 set to them, catches a movep after each; another base, a base written after, or no bound stay untrustworthy"
+
+# a byte and bounds no long index (`%dI:l' reads all 32 bits); a long and after it does
+sw_probe sw-w-bmask bmask ''
+if out=$(python3 "$G14S" --objdump "$OBJDUMP" "$T/sw-w-bmask"); then
+	fail "scan060-g14.py sized a table indexed after a byte and only: $out"
+fi
+echo "$out" | grep 'no bound check found' >/dev/null || fail "scan060-g14.py on the byte-and probe: $out"
+sw_probe sw-w-bwmask bwmask ''
+sw_probe sw-w-bwmask-movep bwmask '"\t.word 0x4e71,0x074c,0x0056\n"'
+out=$(python3 "$G14S" --objdump "$OBJDUMP" "$T/sw-w-bwmask") || fail "scan060-g14.py on the byte-and then long-and probe: $out"
+echo "$out" | grep 'NOTE dispatch at .*the index at most 256; .*sized from its own entries (4, the run ending on an odd word), trusted by shape' >/dev/null ||
+	fail "scan060-g14.py on the byte-and then long-and probe, no trusted-by-shape NOTE: $out"
+if out=$(python3 "$G14S" --objdump "$OBJDUMP" "$T/sw-w-bwmask-movep"); then
+	fail "scan060-g14.py passed a real movep after the byte-and then long-and table: $out"
+fi
+ok "scan060-g14.py takes a byte and as no bound on a long index, and sizes the table by shape once a long and follows it"
 
 # Two dispatches back to back (diffutils 2.8.1 groups_letter_value,
 # 2026-10-29), bytes and table words copied from the real binary: the linear
