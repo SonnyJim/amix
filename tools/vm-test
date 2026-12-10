@@ -11,7 +11,8 @@
 #       --dir DIR         results in DIR/<date>-<distro>-<cores>c[-podman]/, images cached
 #                         in DIR/images (default out/vm-test)
 #       --against LOCK    a lock to compare with: the same commit's (e.g. the dist workflow's),
-#                         or another's, when only the commit's own lines (amix, kit) may differ
+#                         or another's, when only the commit's own lines (amix, kit,
+#                         media-epoch, media) may differ
 #       --until STEP      stop after a step of the guide: clone, tools (default: the whole path)
 #       --wait-for CMD    before starting, run CMD every minute until it exits 0
 #       --hours H         give up on the build after H hours (default 8)
@@ -237,6 +238,9 @@ mkiso() {	# mkiso DIR ISO
 }
 
 # --- the result ----------------------------------------------------------------------
+# a lock's lines that follow the commit: its hash (amix, the kits' KIT_REV) and its
+# time (media-epoch, when SOURCE_DATE_EPOCH is not set, and the media built with it)
+own='^amix \|^kit \|^media-epoch \|^media '
 # write_result RUN: RUN/meta, RUN/steps, RUN/facts -> RUN/result
 write_result() {
 	{
@@ -247,8 +251,8 @@ write_result() {
 		if [ -n "$against" ]; then
 			if [ -z "$l" ]; then echo "against: - (no lock) $against"
 			elif [ "$l" = "$(sha256sum < "$against" | cut -d' ' -f1)" ]; then echo "against: same $against"
-			elif [ -f "$1/lock" ] && [ "$(grep -v '^amix \|^kit ' "$1/lock")" = "$(grep -v '^amix \|^kit ' "$against")" ]
-			then echo "against: same but the commit's own lines (amix, kit) $against"
+			elif [ -f "$1/lock" ] && [ "$(grep -v "$own" "$1/lock")" = "$(grep -v "$own" "$against")" ]
+			then echo "against: same but the commit's own lines (amix, kit, media-epoch, media) $against"
 			else echo "against: differs $against"; fi
 		fi
 		f=$(awk '$2 != 0 { print $1; exit }' "$1/steps" 2>/dev/null)
