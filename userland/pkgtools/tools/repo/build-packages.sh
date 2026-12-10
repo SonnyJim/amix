@@ -125,7 +125,19 @@ PKGTRANS="$HOSTBIN/pkgtrans"
 # at", and names a CD written without Rock Ridge or Joliet names.
 # 0.3.18 (2026-11-30): a kernel-space entry's #kdesc line (C2-2 v9) is its
 # description in info, list and search.
-VER_APKG="0.3.18"
+# 0.3.18.1 (2026-12-08): what apkg writes (the journal, a downloaded or
+# copied package, the catalog, conffile and kernel-space records) is on the
+# disk before it is renamed into place (fsync, and for a file past its
+# direct blocks the last block rewritten O_SYNC, or O_SYNC throughout past
+# the single indirect block; the directory fsynced after the rename and
+# after a mkdir); a pkgadd that crashes while it lays
+# APKGENG hands the engine to the stock /usr/sbin/pkgadd.  1.1's line: the
+# development line carries the same change under its own number.
+# 0.3.18.2 (2026-12-09): before an engine other than the stock one lays
+# APKGENG, a copy of the contents file and of the APKGENG records is kept
+# on the disk with a marker; after a cut, upgrade and recover put it back
+# and lay APKGENG again (an older engine's cut can leave both unreadable).
+VER_APKG="0.3.18.2"
 # VER_ENG: 1.12.1 (2026-10-05) -- the first engine mint whose binaries carry
 # no 68060-unimplemented integer instruction (heirloom/amix-cc expands the
 # 64-bit multiply; scan060 gates it below).  1.12.0 names TWO different
@@ -172,20 +184,32 @@ VER_APKG="0.3.18"
 # installed package under instance=quit) no longer runs cpio on its caller's
 # stdin, where it waited for ever on a login's terminal.  1.12.9 (a7678fee...)
 # stays what it is.
-VER_ENG="1.12.10"
+# 1.12.11 (2026-12-08) -- pkgrm copies a contents line that does not name the
+# package as it is, without parsing it: a removal no longer costs a full parse
+# and rewrite of every line, twice.  1.12.10 stays what it is.
+# 1.12.12 (2026-12-08) -- what the engine writes is on the disk before it is
+# committed: every laid file, t.contents and the /var/sadm/pkg copies before
+# their rename or close, and the files a class action script laid once it
+# returns (fsync; past the direct blocks the last block freed and rewritten
+# O_SYNC, so the indirect block fsync leaves behind is written too), and
+# every directory it makes or puts entries in is fsynced before the
+# contents file is committed (sync and a short wait after symlinks), so a
+# power cut after an install or removal leaves each file old or new, never
+# new names over unwritten blocks and nothing in lost+found.
+VER_ENG="1.12.12"
 # EPOCH_APKG, EPOCH_ENG: each version's own epoch: every
 # time stamp of its datastream, through the engine's SOURCE_DATE_EPOCH roll
 # (heirloom 21072b2), so one version is one set of bytes wherever and
 # whenever it is rolled.  Pinned beside the version and moved with it, never
 # taken from the environment (a build container sets its own) nor from this
 # file's last commit (which every arm here shares).  EPOCH_ENG:
-# 2026-11-06 00:00:00 UTC, the day 1.12.10 was set (1.12.9's was 1793836800,
-# 1.12.7's and 1.12.8's 1793750400, 1.12.6's 1793577600, 1.12.5's 1793318400); EPOCH_APKG: 2026-11-30
-# 00:00:00 UTC, the day 0.3.18 was set (0.3.17's was 1795910400, 0.3.16's 1795737600, 0.3.15's 1795651200, 0.3.14's 1795478400, 0.3.12 and 0.3.13's 1794700800, 0.3.7 to 0.3.11's 1793750400, 0.3.6's 1793577600, 0.3.5's
+# 2026-12-08 00:00:00 UTC, the day 1.12.12 was set (1.12.11's the same, 1.12.10's was 1793923200, 1.12.9's 1793836800,
+# 1.12.7's and 1.12.8's 1793750400, 1.12.6's 1793577600, 1.12.5's 1793318400); EPOCH_APKG: 2026-12-08
+# 00:00:00 UTC, the day 0.3.18.2 was set (0.3.18.1's was 1796688000, 0.3.18's 1795996800, 0.3.17's 1795910400, 0.3.16's 1795737600, 0.3.15's 1795651200, 0.3.14's 1795478400, 0.3.12 and 0.3.13's 1794700800, 0.3.7 to 0.3.11's 1793750400, 0.3.6's 1793577600, 0.3.5's
 # 1793491200, 0.3.4's
 # 1793318400).  The other arms roll without one, as before.
-EPOCH_APKG=1795996800
-EPOCH_ENG=1793923200
+EPOCH_APKG=1796774400
+EPOCH_ENG=1796688000
 VER_DEMO="1.0"
 # m4: the stock bytes of the Amix 2.1 tape, so the stock set's VERSION.
 VER_M4="2.1"
@@ -664,6 +688,10 @@ EOF
   # every other payload byte is 0.3.16's.
   # Version 0.3.18 (2026-11-30).  The apkg binary and apkg.1 change;
   # every other payload byte is 0.3.17's.
+  # Version 0.3.18.1 (2026-12-08).  The apkg binary and apkg.1 change;
+  # every other payload byte is 0.3.18's.
+  # Version 0.3.18.2 (2026-12-09).  The apkg binary and apkg.1 change;
+  # every other payload byte is 0.3.18.1's.
   { printf 'APKG: the apkg client, contents-fsck and amix-sadm-migrate, MIT.\n'
     printf 'Source: https://github.com/amigaux/amix, in userland/pkgtools.\n\n'
     cat "$REPO/src/apkg/LICENSE"; } > "$A/copyright"
