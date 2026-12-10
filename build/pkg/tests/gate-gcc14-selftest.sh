@@ -36,6 +36,9 @@
 #     tables read through an address register set to them, and refuses one
 #     whose register holds another address, is written after, or has no bound;
 #   - scan060-g14.py takes no byte or word and as a bound on a long index;
+#   - scan060-g14.py sizes a table read through an address register set to
+#     it far back, across a loop or a call, and refuses one with %a0 across a
+#     call, another address on one path, or a write after the set;
 #   - scan060-g14.py sizes a table with one instruction between its load and
 #     the jmp by the trusted-by-shape rule, and refuses one that writes the
 #     index, two, a call, and a branch landing there;
@@ -557,7 +560,7 @@ for shape in bfreg sload zero cmpmask twolevel; do
 done
 # the D4 gate lists the trusted-by-shape table under its verdict
 d4=$(amix_gate_d4 "$T/sw-w-load" 2>&1)
-echo "$d4" | grep "D4 note $T/sw-w-load -- 1 switch table(s) sized from their own entries" >/dev/null &&
+echo "$d4" | grep "D4 note $T/sw-w-load -- 1 note(s) of scan060-g14.py" >/dev/null &&
 	echo "$d4" | grep "  sw-w-load: dispatch at .*trusted by shape" >/dev/null ||
 	fail "amix_gate_d4 did not list the trusted-by-shape table: $d4"
 ok "scan060-g14.py sizes a bfextu-indexed table exactly, a byte-indexed one from its own entries (a NOTE), catches a movep after each; a register width, an unextended byte, a run of no entries, a compare's bound and a two-level dispatch stay untrustworthy; the D4 gate lists the NOTE"
@@ -605,6 +608,44 @@ if out=$(python3 "$G14S" --objdump "$OBJDUMP" "$T/sw-w-sload-a"); then
 fi
 echo "$out" | grep 'no bound check found' >/dev/null || fail "scan060-g14.py on the unextended-byte table read through %a3: $out"
 ok "scan060-g14.py sizes byte-, bit-field-, bias- and constant-indexed tables read through %a3 set to them, catches a movep after each; another base, a base written after, or no bound stay untrustworthy"
+
+# The base set far from the dispatch, out of the window: kept only when the
+# register holds the table on every path to the load (base_proofs).
+sw_far() {	# sw_far <probe> <loop|call|a0call|join|write>: sw_probe's source, the base set 20+ insns back
+	far='\t.rept 20\n\taddq.l #1,%d2\n\t.endr\n'
+	reg=a3 load=0x3033
+	case $2 in
+	loop) set -- "$1" "\tmovea.l #8f,%a3\n\tmoveq #20,%d2\n7:\tsubq.l #1,%d2\n\tbne.s 7b\n$far" ;;
+	call) set -- "$1" "\tlea 8f,%a3\n\tjsr swp\n$far" ;;
+	a0call) set -- "$1" "\tmovea.l #8f,%a0\n\tjsr swp\n$far"; reg=a0 load=0x3030 ;;
+	join) set -- "$1" "\tmovea.l #8f,%a3\n\ttst.l %d1\n\tbeq.s 6f\n\tmovea.l #8f+2,%a3\n6:$far" ;;
+	write) set -- "$1" "\tmovea.l #8f,%a3\n\taddq.l #2,%a3\n$far" ;;
+	esac
+	ins=$(printf '%s' "$2" | sed 's/\\/\\\\/g')	# sed's replacement reads \t and \n
+	sed -e "s|move.l %a6,-(%sp)\\\\n|&$ins|" -e "s|\.word 0x303b,0x0806|.word $load,0x0800|" \
+		-e 's|\(\.word 0x4efb,0x0002\\n\)"|\18:"|' "$T/$1.c" > "$T/$1-f.c"
+	grep -c "\.rept 20\|$load,0x0800\|0x0002\\\\n8:" "$T/$1-f.c" | grep -qx 3 || fail "sw_far did not rewrite $1 ($reg)"
+	$CC $AMIX_CFLAGS -o "$T/$1-f" "$T/$1-f.c" || fail "the switch probe $1-f did not build"
+}
+for shape in loop call; do
+	sw_far sw-w-load "$shape"
+	sw_far sw-w-load-movep "$shape"
+	out=$(python3 "$G14S" --objdump "$OBJDUMP" "$T/sw-w-load-f") || fail "scan060-g14.py on the table read through %a3 set far back ($shape): $out"
+	echo "$out" | grep ' 1 switch tables sized' >/dev/null || fail "scan060-g14.py did not size the table read through %a3 set far back ($shape): $out"
+	if out=$(python3 "$G14S" --objdump "$OBJDUMP" "$T/sw-w-load-movep-f"); then
+		fail "scan060-g14.py passed a real movep after the table read through %a3 set far back ($shape): $out"
+	fi
+	echo "$out" | grep 'HITS 1 .*1 switch tables sized' >/dev/null || fail "scan060-g14.py on the movep probe read through %a3 set far back ($shape): $out"
+done
+for shape in a0call join write; do
+	sw_far sw-w-load "$shape"
+	if out=$(python3 "$G14S" --objdump "$OBJDUMP" "$T/sw-w-load-f"); then
+		fail "scan060-g14.py sized the table read through a base not shown to hold it ($shape): $out"
+	fi
+	echo "$out" | grep 'UNTRUSTWORTHY' >/dev/null && echo "$out" | grep 'no bound check found' >/dev/null ||
+		fail "scan060-g14.py on the table read through a base not shown to hold it ($shape): $out"
+done
+ok "scan060-g14.py sizes a table read through %a3 set to it far back, across a loop or a call, and catches a movep after it; %a0 across a call, another address on one path, or a write after the set stay untrustworthy"
 
 # a byte and bounds no long index (`%dI:l' reads all 32 bits); a long and after it does
 sw_probe sw-w-bmask bmask ''
