@@ -46,6 +46,8 @@
 #   ZERO_OK            payload paths allowed to be empty files (else a
 #                      failure: a cross build's config/missing leaves a
 #                      regenerated man page or info file empty, exit 0)
+#   AMIX_LL_PRINTF_REVIEWED  why a binary that imports a libc printf function
+#                      and holds 64-bit conversions is right (else a failure)
 #
 # STOCK_PATCHED (package.sh, TOOLCHAIN=period): `<path>=<sha256>' words, each
 # a stock object of amix-system that the stage hook copies from $AMIX_SYSTEM
@@ -162,7 +164,7 @@ AMIX_RECIPE_TOOLCHAINS=$TOOLCHAIN
 . "$COMMON/pkgroll.sh"
 . "$COMMON/gates.sh"
 . "$PKGDIR/styles/$STYLE.sh"
-EXTRA_CFLAGS= MAKE_CFLAGS= ASM_REVIEWED= ZERO_OK=
+EXTRA_CFLAGS= MAKE_CFLAGS= ASM_REVIEWED= ZERO_OK= AMIX_LL_PRINTF_REVIEWED=
 configure_args() { :; }
 make_args() { :; }
 pre_configure() { :; }
