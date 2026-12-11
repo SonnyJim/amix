@@ -130,7 +130,12 @@ Older recipes predate COMPAT: they compile `build/pkg/common/amix-pwgr.c` or `am
 (the same sources) in a hook, carry a C file of their own (`dropbear/port/`, `heirloom-tar/port/`,
 `python3/port/`), or use the program's own gnulib replacement with a patch that declares it
 (`coreutils/README.md`, `diffutils/README.md`). They stay so, because a change of their bytes needs
-a new package revision. Wide characters are still nobody's.
+a new package revision.
+
+Their `fnmatch` shows the three ways: `dropbear/port/` passes a flagless one on to the stock
+`gmatch(3G)` in libgen (`-lgen`), `cde/compat/` has a full POSIX one, and `make` and `diffutils`
+build the copy bundled with their source. A new recipe lists `fnmatch` in `COMPAT`, which has every
+POSIX flag. Wide characters are still nobody's.
 
 ### 0.4 64-bit integers in formats
 
@@ -205,6 +210,22 @@ and then `make CFLAGS="$AMIX_CFLAGS $EXTRA_CFLAGS $MAKE_CFLAGS" $(make_args)`.
 
 Check what configure found on the host by mistake. `grep`'s `post_configure` fails when
 `config.h` defines `HAVE_STRINGS_H`, a header Amix does not have.
+
+**configure stops on a header or function the recipe carries itself.** When configure refuses to
+go on without, say, `fnmatch.h` and `fnmatch`, and a patch or a file of the recipe provides them,
+seed configure's cache variables in `pre_configure`, with a comment naming what carries them:
+
+```sh
+pre_configure() {
+	# fnmatch.h and fnmatch(): patches/03-fnmatch.patch carries them
+	export ac_cv_header_fnmatch_h=yes ac_cv_func_fnmatch=yes
+}
+```
+
+Do not patch `configure.ac` (or `configure.in`) for this. In an automake package a changed
+`configure.ac` is newer than `configure`, so make runs autoconf and automake again. The recipes
+never run them (`diffutils/README.md`): the build host may not have them, or may have other
+versions than the ones that made the tarball. A seed changes nothing in the source tree.
 
 ### 0.7 What Amix does not have
 
