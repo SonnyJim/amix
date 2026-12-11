@@ -53,9 +53,14 @@ in [`build/pkg/README.md`](../../build/pkg/README.md).
 8. **One version, one set of bytes.** A changed package takes a new `PKGREV`; a version that has
    been rolled into a catalog is never rolled again with other bytes. The build epoch is
    `package.sh`'s `SOURCE_EPOCH`, else the time of the package directory's last commit, so any
-   commit there (a README, a prototype comment) moves it. Before changing anything in a package
-   directory without bumping `PKGREV`, make sure its `package.sh` sets `SOURCE_EPOCH`; if it does
-   not, add `SOURCE_EPOCH=$(git log -1 --format=%ct -- <dir>)` in the same commit.
+   commit there (a README, a prototype comment) moves it. Before changing anything in a published
+   package's directory without bumping `PKGREV`, make sure its `package.sh` sets `SOURCE_EPOCH`; if
+   it does not, add it in the same commit as a literal number: the time of the commit that set the
+   version, which
+   `git log -1 --format=%ct -E -G '^(VERSION|PKGREV)=' -- <dir>/package.sh` prints (and
+   `make -C build check-packages` names); a rebuild's md5 must match the published package. A
+   `SOURCE_EPOCH=$(git log …)` line pins nothing: it is evaluated on every build and follows every
+   new commit ([`docs/first-package.md`](docs/first-package.md#11-the-epoch-commit-first)).
 
 ## Format, catalog and publishing
 

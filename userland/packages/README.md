@@ -73,7 +73,8 @@ unchanged recipe is the published package, byte for byte. To try it on a box, se
 [`tools/pkg-smoke`](tools/pkg-smoke/), run
 `AMIX_BUILD_ROOT=out/build/userland sh userland/packages/tools/pkg-smoke/prepare.sh userland/packages/grep`.
 
-**A new package.** Copy the package closest to yours as a template: `gzip/` for a configure-style
+**A new package.** [`docs/first-package.md`](docs/first-package.md) walks through one, with a
+minimal skeleton. Or copy the package closest to yours as a template: `gzip/` for a configure-style
 GNU tool, or `zlib/` for a library. Then edit:
 - `package.sh`: `NAME` (the directory's name), `PKG` (at most 9 characters), `VERSION`,
   `PKGREV=1`, `SUMMARY`, `DESC`, `LICENSE`, `URL` and `SHA256`. Delete the template's
