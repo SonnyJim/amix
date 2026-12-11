@@ -87,7 +87,7 @@ def main():
         check("build/pkg/common/compat is sound", rc == 0, out)
         host_tests(tmp)
         rc, out = run(["sh", "-c", '. "$0"; echo "$COMPAT"',
-                       os.path.join(HERE, "recipes", "compat-test", "package.sh")])
+                       os.path.join(HERE, "box", "compat-test", "package.sh")])
         check("the recipe compat-test lists every call", out.split() == meta("names")[1].split(), out)
 
         # a throwaway directory: one good member of ours, one from upstream

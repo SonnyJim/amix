@@ -78,13 +78,13 @@ heirloom reader unpacks, scripts and all; another
 pkgtools, which `run-selftests` builds when missing; CI runs them in the
 build container.
 
-`recipes/compat-test` is a package of its own, never published: every COMPAT
+`box/compat-test` is a package of its own, never published: every COMPAT
 call's test as an Amix program, and `compat-test`, which runs them all on the
 machine. Some calls differ only there (the page size, what `inet_addr`
 accepts), so install and run it after a change to `common/compat`:
 
 ```sh
-sh build/pkg/pkgbuild.sh build/pkg/tests/recipes/compat-test   # out/pkg/pkg/cpttest-1-1.pkg
+sh build/pkg/pkgbuild.sh build/pkg/tests/box/compat-test   # out/pkg/pkg/cpttest-1-1.pkg
 ```
 
 When one of the three recipes changes in amix-packages, copy its
