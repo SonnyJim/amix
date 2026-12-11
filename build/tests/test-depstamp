@@ -135,6 +135,11 @@ BUILD_DEPENDS="%s"
     check("nothing changed: the dependencies are reused, with their stamps, the package asked for is built",
           rc == 0 and built == ["top"] and "userland: low (1 of 3) reused (stamp " in out
           and "userland: mid (2 of 3) reused (stamp " in out, out)
+    copies = os.path.join(top, "out", "userland", "pkgs")
+    shutil.rmtree(copies)
+    rc, built, out = run()
+    check("the packages of reused dependencies are in out/userland/pkgs again",
+          rc == 0 and built == ["top"] and sorted(os.listdir(copies)) == ["low-1.pkg", "mid-1.pkg", "top-1.pkg"], out)
     rc, built, out = run(REBUILD="1")
     check("REBUILD=1: every package is built, and says so",
           rc == 0 and built == ALL and "low is built again: REBUILD is set" in out, out)
