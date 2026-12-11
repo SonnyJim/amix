@@ -19,9 +19,14 @@ Commands (each takes --dir DIR, default build/pkg/common/compat):
                             sha256 of each CALL and of each call it uses,
                             then the headers' digest
   notices CALL...           the notices file the package ships
+  table [-o FILE | --check FILE]
+                            the table of the calls for people, printed, or
+                            written between FILE's two `compatmeta table'
+                            comment lines, or refused when FILE's differs
 
 A member is compat/<call>.c, listed as <call> in package.sh's COMPAT. Its
-first comment holds these fields, one per line:
+first comment begins `<call>.c -- <what it is>', up to an empty line, and
+holds these fields, one per line:
 
   Defines: <symbol>...      every global symbol it defines
   Origin: <where from>      `this repository', or the project, file and version
@@ -105,6 +110,13 @@ def fields(d, call):
                 raise Refused("compat/%s.c: %s: twice in its header" % (call, m.group(1)))
             out[m.group(1)] = m.group(2)
     return out
+
+
+def about(d, call):
+    """What the member CALL is: its first comment's opening words."""
+    m = re.match(r"/\*\n \* %s\.c -- (.+?)\n \*\n" % re.escape(call),
+                 read(os.path.join(d, call + ".c")), re.S)
+    return re.sub(r"\s*\n \*\s*", " ", m.group(1)).rstrip(".") if m else ""
 
 
 def headers(d):
@@ -202,6 +214,8 @@ def member_problems(d, call, stock):
            for k in REQUIRED if not f.get(k)]
     if out:
         return out
+    if not about(d, call):
+        out.append("%s: its first comment does not begin `%s.c -- <what it is>'" % (where, call))
     defines, over = f["Defines"].split(), f.get("Overrides", "").split()
     if any(l not in LICENSES for l in f["License"].split(" AND ")):
         out.append("%s: License: %s is not one of %s, nor some of them joined by AND" % (where, f["License"], ", ".join(LICENSES)))
@@ -293,6 +307,36 @@ def records(d, calls):
     return out + ["include/ digest %s" % h.hexdigest()]
 
 
+TABLE_BEGIN, TABLE_END = "<!-- compatmeta table -->\n", "<!-- /compatmeta table -->\n"
+
+
+def table(d):
+    """The calls as a Markdown table: what to list, what it is, its limits."""
+    rows = ["| In `COMPAT` | What it is | Note |", "|---|---|---|"]
+    for c in members(d):
+        f = fields(d, c)
+        note = []
+        more = [s for s in f["Defines"].split() if s != c]
+        if more:
+            note.append("defines %s" % ", ".join("`%s`" % s for s in more))
+        if f.get("Programs-only"):
+            note.append("programs only")
+        if f.get("Needs"):
+            note.append("links `%s`" % f["Needs"])
+        if f.get("Overrides"):
+            note.append("takes the place of the stock one")
+        rows.append("| `%s` | %s | %s |" % (c, re.sub(r"([|<*_])", r"\\\1", about(d, c)), "; ".join(note)))
+    return "\n".join(rows) + "\n"
+
+
+def table_in(path, new):
+    """The text of the file PATH with the table NEW in its place."""
+    text = read(path)
+    if text.count(TABLE_BEGIN) != 1 or text.count(TABLE_END) != 1 or text.index(TABLE_BEGIN) > text.index(TABLE_END):
+        raise Refused("%s: not one pair of `%s' and `%s' lines" % (path, TABLE_BEGIN.strip(), TABLE_END.strip()))
+    return text[:text.index(TABLE_BEGIN)] + TABLE_BEGIN + new + text[text.index(TABLE_END):]
+
+
 NOTICES_HEAD = """\
 Calls that the Amix C library lacks
 ===================================
@@ -323,14 +367,17 @@ def notices(d, calls, license_file=TOP_LICENSE):
 def main(argv):
     ap = argparse.ArgumentParser(prog="compatmeta", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("check", "names", "closure", "programs-only", "field", "view", "records", "notices"):
+    for name in ("check", "names", "closure", "programs-only", "field", "view", "records", "notices", "table"):
         p = sub.add_parser(name)
         p.add_argument("--dir", default=DIR)
         if name == "view":
             p.add_argument("-o", required=True, dest="out")
         if name == "field":
             p.add_argument("field", choices=FIELDS)
-        if name not in ("check", "names"):
+        if name == "table":
+            p.add_argument("-o", dest="out", metavar="FILE")
+            p.add_argument("--check", metavar="FILE")
+        if name not in ("check", "names", "table"):
             p.add_argument("calls", nargs="+")
     a = ap.parse_args(argv)
     if a.cmd == "check":
@@ -341,6 +388,17 @@ def main(argv):
         return
     if a.cmd == "names":
         print("\n".join(members(a.dir)))
+        return
+    if a.cmd == "table":
+        if a.check and table_in(a.check, table(a.dir)) != read(a.check):
+            raise Refused("%s: its table of the COMPAT calls is stale; write it with "
+                          "python3 -I build/pkg/compatmeta table -o %s" % (a.check, a.check))
+        if a.out:
+            text = table_in(a.out, table(a.dir))
+            with open(a.out, "w", encoding="utf-8") as fp:
+                fp.write(text)
+        if not a.check and not a.out:
+            sys.stdout.write(table(a.dir))
         return
     bad = list_problems(a.dir, a.calls)
     if bad:

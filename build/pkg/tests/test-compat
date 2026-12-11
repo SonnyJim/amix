@@ -51,8 +51,8 @@ def meta(*args):
 
 
 def member(defines, extra="", origin="this repository", lic="MIT", after="", code="int x;\n"):
-    return ("/*\n * a member\n *\n * Defines: %s\n * Origin: %s\n * License: %s\n%s */\n%s%s"
-            % (defines, origin, lic, extra, after, code))
+    return ("/*\n * %s.c -- a member.\n *\n * Defines: %s\n * Origin: %s\n * License: %s\n%s */\n%s%s"
+            % (defines.split()[0], defines, origin, lic, extra, after, code))
 
 
 def host_tests(tmp):
@@ -119,6 +119,9 @@ def main():
             rc, out = meta(*(args or ("check", "--dir", d)))
             check("refused: %s" % what, rc == 1 and want in out, "rc %d: %s" % (rc, out))
 
+        refused("a member that does not say what it is", "does not begin `one.c -- <what it is>'",
+                lambda: write(os.path.join(d, "one.c"), member("one one_r").replace(" -- a member.", "")))
+        fresh()
         write(os.path.join(d, "two.c"), member("two", " * Uses: one\n", "OpenBSD, two.c",
                                                "BSD-3-Clause AND ISC", bsd))
         rc, out = meta("check", "--dir", d)
@@ -200,6 +203,27 @@ def main():
               and "    Copyright (c) 1999 A. Person\n" in out and out.count("Permission is hereby granted") == 1, out)
         check("notices of an upstream call alone leave our licence out",
               "Permission is hereby granted" not in meta("notices", "--dir", d, "two")[1])
+
+        # the table for people, and the file that carries it
+        fresh()
+        rc, out = meta("table", "--dir", d)
+        check("table: a row a call, with what it defines, links and replaces",
+              rc == 0 and "| `one` |" in out and "defines `one_r`" in out and "links `-lsocket -lnsl`" in out
+              and "programs only; takes the place of the stock one" in out, out)
+        page = os.path.join(tmp, "page.md")
+        write(page, "before\n<!-- compatmeta table -->\nold\n<!-- /compatmeta table -->\nafter\n")
+        rc, out2 = meta("table", "--dir", d, "--check", page)
+        check("table --check: a stale table is refused, with the command that writes it",
+              rc == 1 and "stale" in out2 and "table -o " + page in out2, out2)
+        rc, out2 = meta("table", "--dir", d, "-o", page)
+        with open(page) as fp:
+            text = fp.read()
+        check("table -o writes it in place, and then --check passes",
+              rc == 0 and text == "before\n<!-- compatmeta table -->\n" + out + "<!-- /compatmeta table -->\nafter\n"
+              and meta("table", "--dir", d, "--check", page)[0] == 0, text)
+        write(page, "no marks\n")
+        rc, out2 = meta("table", "--dir", d, "-o", page)
+        check("table: a file without the two marks is refused", rc == 1 and "not one pair" in out2, out2)
     finally:
         shutil.rmtree(tmp)
     print("%d/%d passed" % (passed, passed + failed))

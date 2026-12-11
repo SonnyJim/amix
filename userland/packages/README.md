@@ -105,6 +105,157 @@ gate (no 64-bit multiply or divide, `movep`, `cmp2`, `chk2` or `cas2`), the FPU 
 gates, and the check that the prototype is the staged payload. Each gate's message, and what to
 change, is in [`build/pkg/README.md`](../../build/pkg/README.md#gates-what-fails-a-build-and-what-to-change).
 
+## Calls that Amix's libc lacks: COMPAT
+
+A port often stops at a handful of missing functions: `strtoll`, `mkstemp`, `setenv`,
+`getaddrinfo`. Their sources are in one directory, [`build/pkg/common/compat`](../../build/pkg/common/compat/),
+one file per call, each with its test. A recipe lists the ones its program calls, in `package.sh`:
+
+```sh
+COMPAT="strtoll mkstemp setenv"
+```
+
+The build compiles them into an archive of the package's own and gives the program their
+declarations. No package depends on another for them, and nothing is installed for other programs
+to link with.
+
+Use COMPAT before you write a patch or carry a copy of the function. A patch is still right when
+the program wants something Amix cannot do, or when its own replacement works already.
+
+**What you must do** depends on the recipe's `STYLE`:
+
+- `configure`: nothing more. The archive is in `LIBS` and the headers in `CPPFLAGS` before
+  configure runs, so its tests find the calls. Delete any `ac_cv_func_<call>=no` seed and any
+  patch that added the same function. For a Makefile that ignores `LIBS`, do as
+  for `make`.
+- `make`: the headers are in `CFLAGS` already. Give the archive to the Makefile's library variable
+  in `make_args`, as below: with single quotes, so that make fills in the name.
+- `hooks`: put `$AMIX_COMPAT_CPPFLAGS` on your compile lines and `$AMIX_COMPAT_LIB` last on the link
+  line.
+
+**Example.** `hello-1.0` calls `strtoll` and `asprintf`, and has a Makefile that takes `CFLAGS` and
+`LDLIBS`:
+
+```sh
+# package.sh
+STYLE=make
+COMPAT="strtoll asprintf"
+
+# build.sh: this Makefile links with $(LDLIBS)
+make_args() { echo 'LDLIBS=$(AMIX_COMPAT_LIB)'; }
+```
+
+The log then says which calls went where:
+
+```
+  COMPAT ok  4 call(s) in libamixcompat.a: asprintf strtoll strtoull vasprintf
+  COMPAT in  /opt/amix/bin/hello: asprintf strtoll strtoull vasprintf
+  COMPAT notices /opt/amix/doc/hello/COMPAT-NOTICES: asprintf strtoll strtoull vasprintf
+```
+
+`strtoull` and `vasprintf` came along because the other two use them. The notices file holds the
+licences of the calls in the package; the build writes it and its prototype lines, so add neither.
+
+The build refuses a listed call that no staged program holds (drop it from the list), and a call
+marked "programs only" in a shared library. `COMPAT` needs `TOOLCHAIN=gcc14`. Adding it to a
+published package changes the package's bytes, so it takes a new `PKGREV`.
+
+### The calls
+
+This table is generated: `python3 -I build/pkg/compatmeta table -o userland/packages/README.md`
+writes it, and `make -C build check-packages` fails while it is stale.
+
+<!-- compatmeta table -->
+| In `COMPAT` | What it is | Note |
+|---|---|---|
+| `asprintf` | sprintf into a buffer from malloc, made to fit |  |
+| `atoll` | a 64-bit decimal number from a string |  |
+| `clock_gettime` | the time of day, and a clock that only goes forward |  |
+| `fnmatch` | the shell's file name patterns, with every POSIX flag |  |
+| `ftruncate` | an ftruncate that does not panic the stock kernel | programs only; takes the place of the stock one |
+| `getaddrinfo` | host and service names to socket addresses, IPv4 only | defines `freeaddrinfo`, `gai_strerror`; links `-lsocket -lnsl` |
+| `getopt_long` | getopt with long options, as GNU has it | programs only |
+| `getpagesize` | the size of a memory page, from sysconf |  |
+| `gmtime_r` | UTC into the caller's struct tm |  |
+| `inet_aton` | an IPv4 address from text, with an answer for "none" |  |
+| `inet_ntop` | the text of an IPv4 address. Amix has no IPv6 |  |
+| `inet_pton` | an IPv4 address from its text. Amix has no IPv6 |  |
+| `isblank` | C99's isblank: a space or a tab, in every Amix locale |  |
+| `localtime_r` | local time into the caller's struct tm |  |
+| `mkstemp` | a new file of a name nobody else has, mode 0600 |  |
+| `nanosleep` | a sleep shorter than a second, through poll(2) |  |
+| `printf` | printf, fprintf, vprintf and vfprintf that print 64-bit values | defines `fprintf`, `vfprintf`, `vprintf`; takes the place of the stock one |
+| `pwgr` | getpwnam, getpwuid, getgrnam and getgrgid defined inside the program, as small direct parsers of /etc/passwd and /etc/group | defines `getpwnam`, `getpwuid`, `getgrnam`, `getgrgid`; programs only; takes the place of the stock one |
+| `round` | to the nearest integer, halfway cases away from zero (C99) |  |
+| `setenv` | setenv and unsetenv, which SVR4.0 has only putenv for | defines `unsetenv`; programs only |
+| `strndup` | a copy of at most n bytes of a string, from malloc |  |
+| `strnlen` | strlen, looking at most n bytes |  |
+| `strtof` | a float from a string, over the library's strtod |  |
+| `strtoimax` | strtoll by the name \<inttypes.h> has |  |
+| `strtok_r` | strtok with its position kept in \*save, not in a static |  |
+| `strtoll` | a 64-bit signed number from a string, as C99 has it |  |
+| `strtoull` | a 64-bit unsigned number from a string, as C99 has it |  |
+| `strtoumax` | strtoull by the name \<inttypes.h> has |  |
+| `vasprintf` | vsprintf into a buffer from malloc, made to fit |  |
+<!-- /compatmeta table -->
+
+Types and macros that Amix's headers lack come with any `COMPAT` line: `<inttypes.h>`,
+`<strings.h>`, `struct timespec`, `socklen_t`, `S_ISLNK`, `isinf` and their like
+([`include/`](../../build/pkg/common/compat/include/)).
+
+### What is found elsewhere, and what nobody has
+
+| Call | Where it is |
+|---|---|
+| `snprintf`, `vsnprintf`, `usleep`, `strcasecmp`, `strncasecmp`, `strsignal` | in every GCC 14 program already (libamixc99) |
+| `select`, `gettimeofday`, `realpath`, `syslog`, `vfork` | Amix's libc, linked statically; nothing to do |
+| `gethostname`, `inet_ntoa`, `inet_addr`, sockets | `-lsocket -lnsl` |
+| `basename`, `dirname` | `-lgen`, for programs |
+| `regcomp`, `regexec` | the [`regex`](regex/) package |
+| threads | the [`pth`](pth/) package: cooperative threads |
+| `sprintf` and `vsprintf` of a 64-bit value | not possible to replace: libamixc99's `snprintf` calls Amix's `sprintf` itself. Change the call to `snprintf` |
+| `sscanf` with `%lld` | nobody: it stores 32 bits of the 64. Parse with `strtoll` |
+| wide characters (`<wchar.h>`), `iconv`, `getnameinfo`, the rest of C99's maths | nobody yet. `python3/port/` and `cde/compat/` hold what those two need |
+| `openat` and its family, IPv6, preemptive threads | Amix's kernel has none |
+
+### Adding a call
+
+1. Write `build/pkg/common/compat/<call>.c`. Its first comment names what it is and holds the
+   header fields, which `build/pkg/compatmeta` describes and checks:
+
+   ```c
+   /*
+    * strnlen.c -- strlen, looking at most n bytes.
+    *
+    * Defines: strnlen
+    * Origin: this repository
+    * License: MIT
+    */
+   ```
+
+   A file from elsewhere may be MIT, BSD-2-Clause, BSD-3-Clause, ISC or public domain, with its
+   copyright notice kept in the file. Never GPL, LGPL or CDDL. `Uses:`, `Needs:`, `Overrides:` and
+   `Programs-only:` are for a call that uses another member, needs a library, replaces a stock
+   function, or keeps state.
+2. Declare it in the header of `compat/include/` that should have it, between `#ifdef COMPAT_<call>`
+   and `#endif /* COMPAT_<call> */`. A package that does not list the call never sees it, and no
+   other package is rebuilt for it.
+3. Write its test, `compat/tests/<call>.c`, with `check.h`'s `CHECK`. Test the edges, the errors
+   and what Amix does differently.
+4. Add the call to `COMPAT` in `build/pkg/tests/box/compat-test/package.sh` and its program to
+   that recipe's `prototype`.
+5. Write the table above again, and run the checks:
+
+   ```sh
+   python3 -I build/pkg/compatmeta table -o userland/packages/README.md
+   python3 -I build/pkg/tests/test-compat           # on this host, in seconds
+   sh build/pkg/tests/compat-selftest.sh            # with the cross compiler
+   ```
+
+6. Try it on Amix: build `compat-test` ([`build/pkg/tests/README.md`](../../build/pkg/tests/README.md)),
+   install it and run `/opt/amix/bin/compat-test`. Several calls passed on the host and failed only
+   there.
+
 ## Installing on an Amix box
 
 The easy way is `apkg install <name>` from the 1.1 repository (see `userland/pkgtools`). By hand:
@@ -170,16 +321,16 @@ The first is the shared libc; the second holds the members linked statically (`s
 binary also gets `snprintf`, `vsnprintf`, `usleep`, `strcasecmp`, `strncasecmp` and `strsignal`
 from libamixc99 ([`docs/porting.md`](docs/porting.md) §0.3).
 
-**What about `mkstemp`, `setenv`, `fnmatch`, `strtoll`?** Nobody provides them under GCC 14, and
-`acompat` is refused there. Use the program's own replacement (gnulib's, with a declaration patch
-if needed, as in `coreutils/`), or carry the function in the recipe, as `heirloom-tar/port/` does
-for `strtoll` and `mkstemp`.
+**What about `mkstemp`, `setenv`, `fnmatch`, `strtoll`?** List them in `package.sh`:
+`COMPAT="mkstemp setenv"`. The build compiles them into your package
+([Calls that Amix's libc lacks](#calls-that-amixs-libc-lacks-compat)). `acompat` is the period
+toolchain's and is refused under GCC 14.
 
 **What about `%lld`, `%zu`, `%j` and `sscanf`?** The stock `printf` family prints `%lld` as `%ld`
 and knows no `%z`, and its `sscanf` stores 32 bits into a `long long` (`heirloom-tar/README.md`).
 Format these with `snprintf`: libamixc99's handles `ll` and `z`, but reads `%j` as 32 bits, so cast
-an `intmax_t` to `long long` and use `%lld`. Parse 64-bit numbers with your own code (`strtoll`
-is missing too). The LLPRINTF gate fails a binary that imports the stock `printf` and holds a 64-bit
+an `intmax_t` to `long long` and use `%lld`. Parse 64-bit numbers with `strtoll`
+(`COMPAT="strtoll"`). The LLPRINTF gate fails a binary that imports the stock `printf` and holds a 64-bit
 format; when every such site is safe, say why in `AMIX_LL_PRINTF_REVIEWED`
 ([`docs/porting.md`](docs/porting.md) §0.4).
 

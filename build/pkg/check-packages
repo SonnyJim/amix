@@ -24,6 +24,9 @@
 # reads the git history, so a shallow clone is refused (CI fetches it whole).
 # Checked without arguments, or against CHECK_PACKAGES_RELEASE=<release dir>.
 #
+# The COMPAT calls (without arguments): compatmeta check, and their table in
+# userland/packages/README.md is current (compatmeta table).
+#
 # The carried lists (check-carried, without arguments): every package file
 # a release/*-published.lock holds (but the stock ones) that the recipes no
 # longer build (userland's package.sh, the kernel-space pin.sh files, pkgtools'
@@ -65,5 +68,9 @@ pkgmeta build-order --variant static "$@" >/dev/null
 [ -z "$kspace" ] || python3 -I "$here/check-amix-pins" "$top"
 pkgmeta index "$@" -o "$out/INDEX.md" --check
 pkgmeta fragments "$@" -o "$out/conf" --check
+[ -z "$kspace" ] || {
+	python3 -I "$here/compatmeta" check
+	python3 -I "$here/compatmeta" table --check "$top/userland/packages/README.md"
+}
 [ -z "$release" ] || pkgmeta epochs "$@" --release "$release"
 [ -z "$kspace" ] || sh "$here/check-carried" "$top"
