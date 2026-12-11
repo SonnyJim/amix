@@ -80,6 +80,25 @@ the index after a `package.sh` change. The platform's traps are in
 first, because a package's time stamps are its last commit's. Then build it the same way:
 `make recipes/<name> SYSTEM=../amix-system`.
 
+### The fast loop
+
+`make recipes/<name>` builds the package from its tarball each time, but a package it depends on
+only when something that one is made of has changed. The log says which:
+
+```
+userland: ncurses (1 of 2) reused (stamp 5f0c1d2e3a4b)
+userland: vim (2 of 2) ...; log out/build/userland/vim.log
+```
+
+or why not: `ncurses is built again: recipe changed`. Compared are the recipe's files and last
+commit, the toolchain pins and the container image, `VARIANT`, the COMPAT calls it lists, the
+packaging framework, the stamps of its own dependencies, and the files the last build left
+(`build/depstamp` has the list). `REBUILD=1` builds them all again. `make dist` and
+`make userland` never reuse anything.
+
+An uncommitted change to a recipe is built like any other. Only the package's time stamps come from
+the last commit, so build once more after you commit.
+
 ## Building a package on your own host
 
 Without the container, with the toolchains set up by hand, from the top of amix:
@@ -294,9 +313,9 @@ package installs `regex.h`, `libregex.a` and `libregex.so.1` under `/opt/amix`. 
 host's. `-lregex` links the shared library: then `regex` also goes in `DEPENDS` and the binary
 needs `-Wl,-rpath,/opt/amix/lib`. `-Wl,-Bstatic -lregex -Wl,-Bdynamic` links the archive instead.
 
-**Why does `make recipes/vim` rebuild ncurses every time?** `make recipes/<name>` builds every
-package the recipe's `BUILD_DEPENDS` names, and then the recipe, from their tarballs on every run.
-There is no up-to-date check today; a skip for dependencies already built is being worked on.
+**Why did `make recipes/vim` rebuild ncurses again?** Its line in the output says why: something
+ncurses is built from has changed since its last build, or the files it left have
+([The fast loop](#the-fast-loop)). vim itself is always built.
 
 **The build stops with `assembly in the tree and no ASM_REVIEWED`.** The source tree holds a `.s` or
 `.S` file, used or not. Make sure the build does not use it (configure switches such as

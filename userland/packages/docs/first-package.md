@@ -28,8 +28,8 @@ leaves:
 | `out/userland/pkgs/<PKG>-<VERSION>-<PKGREV>.pkg` | the rolled package |
 
 Each run starts again from the tarball: it unpacks a fresh tree, applies the patches, configures
-and builds. `make recipes/<name>` also builds every package the recipe's `BUILD_DEPENDS` names,
-before it, on every run.
+and builds. `make recipes/<name>` first builds every package the recipe's `BUILD_DEPENDS` names,
+unless its last build still holds ([the fast loop](../README.md#the-fast-loop)).
 
 ## 2. Choose the tool and its name
 
