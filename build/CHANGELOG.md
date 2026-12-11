@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-11 — COMPAT: the libc calls Amix lacks; unchanged dependencies are kept (59c26e70, b4751d4a, 9cc6ef51, b75c62d4)
+
+- A recipe lists the missing libc calls it needs, `COMPAT="strtoll mkstemp"`, and the build compiles them into the package from build/pkg/common/compat: 29 calls with their headers, a licence notice in the package, and gates that refuse an unknown or unused one. Each has a test that runs as m68k code on the build host and, in the compat-test package, on Amix.
+- `make recipes/<name>` no longer rebuilds a dependency that has not changed. It prints "reused", or what changed. `REBUILD=1` builds them all; `make dist` and `make userland` reuse nothing.
+- check-packages looks at INDEX.md and conf/ last, so stale generated files on a pull request hide no other fault.
+- The fetcher's message names package.sh's SHA256 as the pin. docs/ci.md says when "host tests" is expected to be red.
+
 ## 2026-12-11 — build/pkg/README.md: hooks, variables and every gate (733854a3)
 
 The styles, hooks and variables a recipe uses, and a table of every gate message with its meaning and remedy; build.sh is required; the prototype carries `i pkginfo`.
