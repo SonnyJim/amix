@@ -5,7 +5,7 @@
 # MIT licence, see LICENSE at the top of the repository.
 #
 #   amix_compat_build   compiles the listed calls, and the calls those use,
-#                       into $BUILD/amix-compat/libamixcompat.a, one member a
+#                       into $BUILD/amix-compat/libcompat.a, one member a
 #                       call, and sets
 #                         AMIX_COMPAT_LIB       the archive, and the -l words
 #                                               its members need after it
@@ -62,11 +62,11 @@ amix_compat_build() {
 		_cb_o="$_cb_o $_cb_d/$_cb_c.o"
 	done
 	amix_gate_g14_strict "$_cb_log" || return 1
-	$AR rcD "$_cb_d/libamixcompat.a" $_cb_o && $RANLIB -D "$_cb_d/libamixcompat.a" || return 1
+	$AR rcD "$_cb_d/libcompat.a" $_cb_o && $RANLIB -D "$_cb_d/libcompat.a" || return 1
 	_cb_needs=$(amix_compat_meta field --dir "$_cb_src" Needs $AMIX_COMPAT_CALLS | tr '\n' ' ')
-	AMIX_COMPAT_LIB="$_cb_d/libamixcompat.a${_cb_needs:+ ${_cb_needs% }}"
+	AMIX_COMPAT_LIB="$_cb_d/libcompat.a${_cb_needs:+ ${_cb_needs% }}"
 	export AMIX_COMPAT_LIB AMIX_COMPAT_CPPFLAGS
-	echo "  COMPAT ok  $(echo $AMIX_COMPAT_CALLS | wc -w) call(s) in libamixcompat.a: $(echo $AMIX_COMPAT_CALLS)"
+	echo "  COMPAT ok  $(echo $AMIX_COMPAT_CALLS | wc -w) call(s) in libcompat.a: $(echo $AMIX_COMPAT_CALLS)"
 	unset _cb_d _cb_src _cb_flags _cb_log _cb_o _cb_c _cb_l _cb_has _cb_says _cb_needs
 }
 

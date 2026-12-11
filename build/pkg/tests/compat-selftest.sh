@@ -113,7 +113,7 @@ QEMU_RUNS="asprintf atoll fnmatch getopt_long inet_ntop inet_pton isblank round 
 		COMPAT=$($META names) BUILD=$T/members-$VARIANT
 		mkdir -p "$BUILD"
 		amix_compat_build || exit 1
-		amix_gate_g14_fpu "$BUILD/amix-compat/libamixcompat.a" || exit 1
+		amix_gate_g14_fpu "$BUILD/amix-compat/libcompat.a" || exit 1
 		[ $VARIANT = static ] || continue
 		cflags="$AMIX_CFLAGS -Wall -Werror -include $AMIX_GCC14_DECLS $AMIX_COMPAT_CPPFLAGS"
 		for c in $COMPAT include; do
@@ -130,7 +130,7 @@ QEMU_RUNS="asprintf atoll fnmatch getopt_long inet_ntop inet_pton isblank round 
 		$CC $AMIX_CFLAGS -Wall -Werror -fno-builtin -c -o "$BUILD/harness.o" "$HERE/compat-qemu/harness.c" || exit 1
 		for c in $QEMU_RUNS; do
 			"$AMIX_GCC14_PREFIX/bin/m68k-elf-ld" -e start -o "$BUILD/qemu-$c" "$BUILD/harness.o" "$BUILD/test-$c.o" \
-				"$BUILD/amix-compat/libamixcompat.a" --start-group "$AMIX_GCC14_PREFIX/m68k-elf/lib/libamixc99.a" \
+				"$BUILD/amix-compat/libcompat.a" --start-group "$AMIX_GCC14_PREFIX/m68k-elf/lib/libamixc99.a" \
 				"$AMIX_GCC14_PREFIX/m68k-elf/sysroot/usr/ccs/lib/libc.a" "$($CC -print-libgcc-file-name)" --end-group || exit 1
 		done
 	done
