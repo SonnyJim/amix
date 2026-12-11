@@ -62,6 +62,12 @@
 # `recipes/<name>` (one userland package, after its BUILD_DEPENDS) and
 # `drivers/<name>`.
 #
+# recipes/<name> always builds <name>. A package it depends on is built too,
+# unless its last build in this output tree still holds: depstamp compares
+# every input, the build tree and the package, and the line says "reused" with
+# the stamp, or why not. REBUILD=1 builds them all. `dist` and `userland`
+# reuse nothing.
+#
 # VARIANT=shared (the default) or static picks the userland variant of the
 # whole build: each recipe that has a prototype.shared is rolled as that
 # variant (build/pkg/pkgbuild.sh), in BUILD_DEPENDS order of that variant,
@@ -350,7 +356,11 @@ if [ -z "${AMIX_IN_CONTAINER:-}" ]; then
 	release) inputs="STOCK RELEASE_PREVIOUS ROM_MANIFEST PRIVACY_PATTERNS"; settings="STOCK_URL RELEASE_PUBLIC" ;;
 	media) inputs="ROM_MANIFEST PRIVACY_PATTERNS"; settings="RELEASE_PUBLIC SOURCE_DATE_EPOCH" ;;
 	lock) inputs=LOCK ;;
-	userland|recipes/*|catalogs) settings=VARIANT ;;
+	userland|catalogs) settings=VARIANT ;;
+	recipes/*)
+		# the image's id, as a tag may move: an input of depstamp's
+		settings="VARIANT REBUILD AMIX_IMAGE_ID"
+		AMIX_IMAGE_ID=$("$tool" image inspect --format '{{.Id}}' "$image" 2>/dev/null) || AMIX_IMAGE_ID=$image ;;
 	esac
 	for v in $inputs; do
 		eval "p=\${$v:-}"
@@ -637,10 +647,34 @@ build_order() {
 	echo "$_bo"
 }
 
+KEEP_FOR=	# recipes/<name>: that name, whose dependencies may be reused
+depstamp() {	# depstamp check|begin|write <package dir>
+	python3 -I "$here/depstamp" "$1" --top "$top" --out "$out" --variant "$VARIANT" "$2"
+}
+
+userland_pkgs() {	# the rolled packages, into out/userland/pkgs
+	mkdir -p "$out/userland/pkgs"
+	for p in "$out/build/userland/pkg/"*.pkg; do
+		cmp -s "$p" "$out/userland/pkgs/${p##*/}" 2>/dev/null || cp "$p" "$out/userland/pkgs/"
+	done
+}
+
 roll_recipe() {	# roll_recipe <package dir> <i> <n>: a line as it starts, and as it ends
 	_rr=$(basename "$1") _rs=$(date +%s)
 	# the shared variant builds in <name>-shared (pkgbuild.sh)
 	[ "$VARIANT" = static ] || [ ! -f "$1/prototype.shared" ] || _rr=$_rr-shared
+	# a dependency of recipes/<name> whose last build still holds (depstamp)
+	if [ -n "$KEEP_FOR" ] && [ "$KEEP_FOR" != "${1##*/}" ]; then
+		if [ "${REBUILD:-0}" != 0 ]; then
+			_rk="REBUILD is set"
+		elif _rk=$(depstamp check "$1" 2> /dev/null); then
+			say "userland: $_rr ($2 of $3) reused ($_rk)"
+			userland_pkgs
+			return 0
+		fi
+		say "userland: $_rr is built again: ${_rk:-its stamp cannot be read}"
+	fi
+	depstamp begin "$1" > /dev/null 2>&1 || :
 	say "userland: $_rr ($2 of $3) ...; log out/build/userland/$_rr.log"
 	AMIX_BUILD_ROOT=$out/build/userland AMIX_GCC14_BUILD_ROOT=$out/build/userland \
 		sh "$here/pkg/pkgbuild.sh" "$1" > "$out/build/userland/$_rr.log" 2>&1 || {
@@ -648,10 +682,10 @@ roll_recipe() {	# roll_recipe <package dir> <i> <n>: a line as it starts, and as
 		echo "[FAIL] userland: $_rr did not build; log out/build/userland/$_rr.log" >&2
 		exit 1
 	}
-	mkdir -p "$out/userland/pkgs"
-	for p in "$out/build/userland/pkg/"*.pkg; do
-		cmp -s "$p" "$out/userland/pkgs/${p##*/}" 2>/dev/null || cp "$p" "$out/userland/pkgs/"
-	done
+	userland_pkgs
+	# without a stamp it is built again next time; its log says why
+	_rk=$(depstamp write "$1" 2>&1) ||
+		echo "depstamp: no stamp: $_rk" >> "$out/build/userland/$_rr.log"
 	grep '^pkg ' "$out/build/userland/$_rr/BUILD.txt" | sed "s|$out/||"
 	say "userland: $_rr done in $(took "$_rs")"
 }
@@ -947,6 +981,7 @@ run() {
 		order=$(build_order "${1#recipes/}") || exit 1
 		host_pkgtools
 		mkdir -p "$out/build/userland"
+		KEEP_FOR=${1#recipes/}
 		roll_all $order
 		;;
 	catalogs) step_catalogs ;;
