@@ -6,7 +6,8 @@
 missing libc calls in `common/compat/` (`COMPAT`): the directory is sound,
 every member compiles with the host's compiler and passes its own test there
 (`common/compat/tests/<call>.c`, with `compat-host/` standing in for what only
-Amix has), and one refusal per check;
+Amix has), the recipe `compat-test` lists every call, and one refusal per
+check;
 `test-s5mark` is the host test of `pkgroll.sh`'s GATE 3, the s5 rule and
 the UFS mark (`APKG_FSTYPE=ufs`); `test-conffile` the host test of its
 `CONFFILES` step, with stand-ins for userland/pkgtools' class action
@@ -60,8 +61,11 @@ The harness selftests (`run-selftests`, `make -C build selftests`) prove the
 gates of `build/pkg/common` can fail: `gate060-selftest.sh` (the 68060
 gate), `gate-gcc14-selftest.sh` (the gcc14 gates and the toolchain pin) and
 `compat-selftest.sh` (`COMPAT` through the real driver and compiler: the
-symbols file against the pinned toolchain, every member strict and PIC, a
-recipe that lists two, and what must be refused),
+symbols file against the pinned toolchain, every member strict and PIC, the
+headers from C and from C++ (`common/compat/tests/include.c`), the tests that
+need no kernel run as m68k code with Amix's `libc.a` under `qemu-m68k` where
+the host has it (`compat-qemu/harness.c` is their start-up and system calls),
+a recipe that lists two, and what must be refused),
 `onever-selftest.sh` (the one-version guard, against the kernel-space
 catalog of record in an amix-packages checkout, `AMIX_KSPACE_REPO`; without
 one it exits 77, a SKIP), and `repro-selftest.sh` (the reproducible roll:
@@ -74,5 +78,14 @@ heirloom reader unpacks, scripts and all; another
 pkgtools, which `run-selftests` builds when missing; CI runs them in the
 build container.
 
-When a recipe changes there, copy its `package.sh` and its new references
-here in the same commit.
+`recipes/compat-test` is a package of its own, never published: every COMPAT
+call's test as an Amix program, and `compat-test`, which runs them all on the
+machine. Some calls differ only there (the page size, what `inet_addr`
+accepts), so install and run it after a change to `common/compat`:
+
+```sh
+sh build/pkg/pkgbuild.sh build/pkg/tests/recipes/compat-test   # out/pkg/pkg/cpttest-1-1.pkg
+```
+
+When one of the three recipes changes in amix-packages, copy its
+`package.sh` and its new references here in the same commit.

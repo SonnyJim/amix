@@ -97,6 +97,10 @@ refused() {	# refused <name> <text> <what>
 	ok "refused: $3"
 }
 
+# the tests that make no system call run here too, as m68k code
+QEMU_RUNS="asprintf atoll fnmatch getopt_long inet_ntop inet_pton isblank round strndup strnlen
+	strtof strtoimax strtok_r strtoll strtoull strtoumax vasprintf"
+
 # --- the members, with the environment a recipe has -----------------------------
 (
 	set +e
@@ -111,15 +115,41 @@ refused() {	# refused <name> <text> <what>
 		amix_compat_build || exit 1
 		amix_gate_g14_fpu "$BUILD/amix-compat/libamixcompat.a" || exit 1
 		[ $VARIANT = static ] || continue
-		for c in $COMPAT; do
-			$CC $AMIX_CFLAGS -Wall -Werror -include "$AMIX_GCC14_DECLS" $AMIX_COMPAT_CPPFLAGS \
-				-o "$BUILD/test-$c" "$AMIX_PKG_COMMON/compat/tests/$c.c" $AMIX_COMPAT_LIB || exit 1
-			"$NM" "$BUILD/test-$c" | grep " a amix_compat_$c\$" >/dev/null || {
+		cflags="$AMIX_CFLAGS -Wall -Werror -include $AMIX_GCC14_DECLS $AMIX_COMPAT_CPPFLAGS"
+		for c in $COMPAT include; do
+			$CC $cflags -c -o "$BUILD/test-$c.o" "$AMIX_PKG_COMMON/compat/tests/$c.c" &&
+				$CC $cflags -o "$BUILD/test-$c" "$BUILD/test-$c.o" $AMIX_COMPAT_LIB || exit 1
+			[ $c = include ] || "$NM" "$BUILD/test-$c" | grep " a amix_compat_$c\$" >/dev/null || {
 				echo "the test of $c does not link the member" >&2; exit 1; }
+		done
+		# every header in C++ too, with the C++ ones that include them
+		(cd "$AMIX_PKG_COMMON/compat/include" && find . -name '*.h' | LC_ALL=C sort |
+			sed 's|^\./\(.*\)|#include <\1>|'; printf '#include <%s>\n' cmath cstdlib cstring cstdio ctime string
+		echo 'int main() { return std::string("x").size() != 1 || isinf(1.0) || signbit(1.0); }') > "$BUILD/all.cc"
+		$CXX $cflags -c -o "$BUILD/all.o" "$BUILD/all.cc" || exit 1
+		$CC $AMIX_CFLAGS -Wall -Werror -fno-builtin -c -o "$BUILD/harness.o" "$HERE/compat-qemu/harness.c" || exit 1
+		for c in $QEMU_RUNS; do
+			"$AMIX_GCC14_PREFIX/bin/m68k-elf-ld" -e start -o "$BUILD/qemu-$c" "$BUILD/harness.o" "$BUILD/test-$c.o" \
+				"$BUILD/amix-compat/libamixcompat.a" --start-group "$AMIX_GCC14_PREFIX/m68k-elf/lib/libamixc99.a" \
+				"$AMIX_GCC14_PREFIX/m68k-elf/sysroot/usr/ccs/lib/libc.a" "$($CC -print-libgcc-file-name)" --end-group || exit 1
 		done
 	done
 ) > "$T/members.out" 2>&1 || { cat "$T/members.out" >&2; fail "a member"; }
 ok "compat/symbols is the pinned toolchain's; $($META names | wc -l) member(s) compile strict, PIC too, and link with their tests"
+
+if command -v qemu-m68k > /dev/null; then
+	ulimit -c 0
+	for cpu in m68030 m68040 m68060; do
+		for c in $QEMU_RUNS; do
+			qemu-m68k -cpu $cpu "$T/members-static/qemu-$c" > "$T/qemu.out" 2>&1 &&
+				tail -1 "$T/qemu.out" | grep "^ok $c: " > /dev/null || {
+				cat "$T/qemu.out" >&2; fail "the test of $c on $cpu under qemu"; }
+		done
+	done
+	ok "$(echo $QEMU_RUNS | wc -w) tests pass as m68k code with Amix's libc.a, on a 68030, 68040 and 68060 under qemu"
+else
+	echo "  skipped: no qemu-m68k here, so no test ran as m68k code"
+fi
 
 # --- a recipe that lists two ------------------------------------------------------
 recipe cptok "ftruncate,pwgr"
@@ -143,6 +173,28 @@ rm -rf -- "${T:?}/build"
 must cptok "the second build"
 cmp "$T/first.pkg" "$T/build/pkg/cptok-1.0-1.pkg" || fail "two builds differ"
 ok "built twice, the same bytes"
+
+# STYLE=make: the headers come by themselves, the archive by make_args; a call
+# with libraries of its own (Needs) goes through as one word
+recipe cptmake "strtoll getaddrinfo"
+echo 'STYLE=make' >> "$T/recipes/cptmake/package.sh"
+rm -f "$T/recipes/cptmake/src/configure"
+printf 'prog: prog.o\n\t$(CC) $(CFLAGS) -o prog prog.o $(LDLIBS)\n' > "$T/recipes/cptmake/src/Makefile"
+cat > "$T/recipes/cptmake/src/prog.c" <<'EOP'
+#include <stdlib.h>
+#include <netdb.h>
+int main(int argc, char **argv) {
+	struct addrinfo *ai;
+	return strtoll(argv[0], NULL, 10) == argc && getaddrinfo(argv[0], NULL, NULL, &ai) == 0;
+}
+EOP
+cat >> "$T/recipes/cptmake/build.sh" <<'EOP'
+make_args() { echo 'LDLIBS=$(AMIX_COMPAT_LIB)'; }
+EOP
+must cptmake "a make-style recipe with COMPAT"
+grep "COMPAT in  /opt/amix/bin/prog: getaddrinfo inet_aton strtoll strtoull" "$T/cptmake.out" >/dev/null ||
+	{ tail -30 "$T/cptmake.out" >&2; fail "what the make-style program holds"; }
+ok "STYLE=make has the headers by itself and the archive by make_args, with the libraries a call needs"
 
 recipe cptnone ""
 must cptnone "the same recipe without COMPAT"
