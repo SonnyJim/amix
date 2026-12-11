@@ -2,8 +2,9 @@
 #
 # Sourced by amix-env.sh only, never by a recipe and never executed.
 # gcc14-cross-amix is the USERLAND compiler; kernel space stays on
-# gcc-cross-amix.  Nothing built through this file is a kernel object.  The
-# period toolchain stays the default (TOOLCHAIN unset).
+# gcc-cross-amix.  Nothing built through this file is a kernel object.  It is
+# a recipe's default: pkgbuild.sh sets TOOLCHAIN=gcc14 where package.sh sets
+# none.
 #
 # What changes against the period toolchain, and why:
 #
