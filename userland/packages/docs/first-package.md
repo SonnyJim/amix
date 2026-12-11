@@ -33,8 +33,8 @@ before it, on every run.
 
 ## 2. Choose the tool and its name
 
-- Read [`porting.md`](porting.md) §0.3 and §0.7 against the program: libc functions nobody
-  provides, wide characters, large files, locales. A program that needs many of them may be easier
+- Read [`porting.md`](porting.md) §0.3 and §0.7 against the program: libc functions Amix
+  lacks (most are a word in `COMPAT`), wide characters, large files, locales. A program that needs many of them may be easier
   in an older release (§4).
 - `NAME` is the catalog name and the directory's name. `PKG`, the SVR4 package instance, is at
   most 9 characters. [`../INDEX.md`](../INDEX.md) lists the names taken.

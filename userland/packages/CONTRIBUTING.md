@@ -21,7 +21,7 @@ in [`build/pkg/README.md`](../../build/pkg/README.md).
   - `tests/smoke.sh`: the on-box acceptance check;
   - `README.md`: what the port needed, and why.
 - **The shared harness** (the build environment, the fetcher, the gates, the roll, `amix-cpp`,
-  the `amix-pwgr.c` and `amix-ftruncate.c` shims) is in `build/pkg/common/`, and the driver is
+  the libc calls `COMPAT` takes) is in `build/pkg/common/`, and the driver is
   `build/pkg/pkgbuild.sh`. Both belong to the build framework; a change there is a change to
   `build/`, not to a package.
 - **After changing any `package.sh`**, regenerate the index and the catalog fragments with
