@@ -385,7 +385,7 @@ recipe's build log.
 | `pkgmeta: warning: …: no man page for …` | a command or config file without a page; a warning only | ship a page (`userland/packages/docs/man-pages.md`) |
 | `[FAIL] no epoch: package.sh sets no SOURCE_EPOCH and … has no commit to take it from` | a new package directory with no commit | commit it, then build |
 | `[FAIL] the harness pins gcc14-cross-amix …`; `[FAIL] no host pkgmk/pkgtrans …` | the build environment, not the recipe | `make tools`; build through `make recipes/<name>` |
-| `[FAIL] … is not the pinned source tarball` | the fetched file's sha256 is not `SHA256` (the message's mention of `pin.sh` is outdated: the pin is `package.sh`'s `SHA256`) | fix `SHA256`, or the `URL` |
+| `[FAIL] … is not the pinned source tarball` | the fetched file's sha256 is not `SHA256` | fix `SHA256`, or the `URL` |
 | `[FAIL] no source gave the pinned bytes, sha256 …` | neither `URL` nor the distfiles copy answered with those bytes | check the URL; offline, `AMIX_DISTFILES=<dir>` ([docs/BUILDING.md](../../docs/BUILDING.md)) |
 | `[FAIL] unknown archive type: …`; `[FAIL] … not produced by the tarball` | not `.tar.gz`, `.tgz`, `.tar.bz2` or `.tar.xz`; or the tarball unpacks to another directory | `SRCDIR` |
 | `[FAIL] patch … did not apply cleanly` | a patch needs fuzz or does not match (`--fuzz=0`) | regenerate it against the pinned source; `PATCH_STRIP` |
