@@ -108,9 +108,9 @@ After make, the driver also fails the build if `make.log` shows `implicit declar
 `vsnprintf`, `usleep`, `strcasecmp`, `strncasecmp` and `strsignal`, and the fixed headers declare
 them. Link nothing for these.
 
-**libacompat is refused.** The `acompat` package's library, libamixcompat, overlaps libamixc99,
-so a GCC 14 build whose link line names `-lacompat` fails (`gcc14 build links libacompat`).
-Recipes keep one owner per symbol.
+**libacompat is refused.** The `acompat` package's library (`libacompat.a`, also called
+libamixcompat) overlaps libamixc99, so a GCC 14 build whose link line names `-lacompat` fails
+(`gcc14 build links libacompat`). Recipes keep one owner per symbol.
 
 **COMPAT.** `strtoll`, `mkstemp`, `setenv`, `fnmatch`, `getaddrinfo`, `inet_pton`, `vasprintf`,
 `nanosleep` and some twenty more are in neither. Their sources are in
@@ -187,7 +187,8 @@ CC="$CC" CPP="$CC -E" CFLAGS="$AMIX_CFLAGS $EXTRA_CFLAGS $AMIX_CONFIGURE_LENIENT
   ./configure --host=m68k-cbm-sysv4 --prefix=$PREFIX --disable-nls $(configure_args)
 ```
 
-and then `make CFLAGS="$AMIX_CFLAGS $EXTRA_CFLAGS $MAKE_CFLAGS" $(make_args)`.
+and then `make CFLAGS="$AMIX_CFLAGS $EXTRA_CFLAGS $MAKE_CFLAGS" $(make_args)`. With `COMPAT`, the
+calls' archive is added to `LIBS` and their header directory to `CPPFLAGS` and make's `CFLAGS`.
 
 - **configure is lenient.** Probes of that era call functions they never declare, so under GCC 14
   a probe would fail on the declaration and report a library as missing when it is there.
@@ -209,7 +210,8 @@ and then `make CFLAGS="$AMIX_CFLAGS $EXTRA_CFLAGS $MAKE_CFLAGS" $(make_args)`.
 | a program path (`ed_PROGRAM=/usr/bin/ed`) | `AC_PATH_PROG` finds the build host's program and compiles its path in | patch |
 
 Check what configure found on the host by mistake. `grep`'s `post_configure` fails when
-`config.h` defines `HAVE_STRINGS_H`, a header Amix does not have.
+`config.h` defines `HAVE_STRINGS_H`, a header Amix does not have. Do not copy that check into a
+recipe with `COMPAT`, which supplies `strings.h` and `inttypes.h`.
 
 **configure stops on a header or function the recipe carries itself.** When configure refuses to
 go on without, say, `fnmatch.h` and `fnmatch`, and a patch or a file of the recipe provides them,
@@ -636,7 +638,7 @@ this.**
 
 **pwgr is proven** (`tar/`, 2026-09-26): `build/pkg/common/amix-pwgr.c` defines the four
 lookups, linked as a plain object into a still-**dynamic** executable; the build asserts via `nm`
-that they are `T`, never `U`.
+that they are `T`, never `U`. A new recipe writes `COMPAT="pwgr"` instead, the same source (§0.3).
 
 Also absent from the box: **`md5` and `cksum`** (`../grimoire-amix/docs/drivers/z3660-scsi-driver.md:336-337`).
 
@@ -902,7 +904,8 @@ hand-written `./configure` probes `vs[n]printf` by linking with `$CC $CFLAGS` al
 **asserts via `nm`** that `libz.a` really references `vsnprintf`/`snprintf` — checking the artifact,
 not the configure log (`zlib/README.md:26-47`). Two lessons generalise: a `NO_*`/`HAVE_*`
 macro can silently *remove* a feature rather than fail, and a probe that does not thread the
-recipe's own `LDFLAGS` cannot see the shim every package here links.
+recipe's own `LDFLAGS` cannot see a library named there. (*Period:* that was `libacompat`; under GCC
+14 `snprintf` is in libamixc99, which every link has.)
 
 The corollary is *not* that autotools are unusable — check before assuming:
 
@@ -1055,7 +1058,7 @@ several together mean *pick a different version* or *write a native tool instead
 | 1 | **Language level?** C99? **C++?** | GCC 14: gnu17 and C++ are fine (§0.1). Period: C99 declarations/loop-vars are parse errors and there is no C++ (§2.1). |
 | 2 | **Floating point?** Any FP comparison; any FP whose execution is load-bearing? | Needs an FPU or the kernel's emulation (§0.1, §1). Period: `fcmp` reversal (§2.2), constant-folding (§2.3); gate the build by disassembly. |
 | 3 | **Does it print a float?** | On an FPU-less part that alone is fatal — SIGSYS inside `_doprnt` (§1). |
-| 4 | **Missing libc calls?** `grep` the source against the COMPAT table (§0.3); 64-bit `printf`/`sscanf` formats (§0.4). | A call in the table is a word in `COMPAT`, one that is not is code you carry; each 64-bit format goes through `snprintf`. |
+| 4 | **Missing libc calls?** `grep` the source against the COMPAT table (§0.3); 64-bit `printf`/`sscanf` formats (§0.4). | A call in the table is a word in `COMPAT`, one that is not is code you carry (the README's [table](../README.md#calls-that-amixs-libc-lacks-compat) says how others did); each 64-bit format goes through `snprintf`. |
 | 5 | **Does it resolve usernames?** `getpwnam`/`getpwuid` | First call crashes in the stock shared libc; `COMPAT="pwgr"` (§0.3, §3.1). |
 | 6 | **Curses / screen?** | Stock SVR4 curses (static) or the `ncurses` package, without wide characters (§3.4). |
 | 7 | **`/proc` or kernel statistics?** | Rewrite against `PIOC*` ioctls; `nlist()` is untrustworthy and the count is off by one (§3.2, §3.3). |

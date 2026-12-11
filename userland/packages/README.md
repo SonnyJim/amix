@@ -80,10 +80,10 @@ the index after a `package.sh` change. The platform's traps are in
 first, because a package's time stamps are its last commit's. Then build it the same way:
 `make recipes/<name> SYSTEM=../amix-system`.
 
-### The fast loop
+### What is built again
 
-`make recipes/<name>` builds the package from its tarball each time, but a package it depends on
-only when something that one is made of has changed. The log says which:
+`make recipes/<name>` always builds that package whole, from its tarball. A package it depends on is
+built only when something that one is made of has changed. `make` prints which:
 
 ```
 userland: ncurses (1 of 2) reused (stamp 5f0c1d2e3a4b)
@@ -93,8 +93,8 @@ userland: vim (2 of 2) ...; log out/build/userland/vim.log
 or why not: `ncurses is built again: recipe changed`. Compared are the recipe's files and last
 commit, the toolchain pins and the container image, `VARIANT`, the COMPAT calls it lists, the
 packaging framework, the stamps of its own dependencies, and the files the last build left
-(`build/depstamp` has the list). `REBUILD=1` builds them all again. `make dist` and
-`make userland` never reuse anything.
+(`build/depstamp` has the list). `make recipes/vim REBUILD=1 SYSTEM=…` builds them
+all again. `make dist` and `make userland` never reuse anything.
 
 An uncommitted change to a recipe is built like any other. Only the package's time stamps come from
 the last commit, so build once more after you commit.
@@ -167,7 +167,7 @@ make_args() { echo 'LDLIBS=$(AMIX_COMPAT_LIB)'; }
 The log then says which calls went where:
 
 ```
-  COMPAT ok  4 call(s) in libamixcompat.a: asprintf strtoll strtoull vasprintf
+  COMPAT ok  4 call(s) in libcompat.a: asprintf strtoll strtoull vasprintf
   COMPAT in  /opt/amix/bin/hello: asprintf strtoll strtoull vasprintf
   COMPAT notices /opt/amix/doc/hello/COMPAT-NOTICES: asprintf strtoll strtoull vasprintf
 ```
@@ -176,8 +176,9 @@ The log then says which calls went where:
 licences of the calls in the package; the build writes it and its prototype lines, so add neither.
 
 The build refuses a listed call that no staged program holds (drop it from the list), and a call
-marked "programs only" in a shared library. `COMPAT` needs `TOOLCHAIN=gcc14`. Adding it to a
-published package changes the package's bytes, so it takes a new `PKGREV`.
+marked "programs only" in a shared library (it keeps state, which the program would have twice).
+`COMPAT` needs `TOOLCHAIN=gcc14`. Adding it to a published package changes the package's bytes, so
+it takes a new `PKGREV`.
 
 ### The calls
 
@@ -234,7 +235,7 @@ Types and macros that Amix's headers lack come with any `COMPAT` line: `<inttype
 | threads | the [`pth`](pth/) package: cooperative threads |
 | `sprintf` and `vsprintf` of a 64-bit value | not possible to replace: libamixc99's `snprintf` calls Amix's `sprintf` itself. Change the call to `snprintf` |
 | `sscanf` with `%lld` | nobody: it stores 32 bits of the 64. Parse with `strtoll` |
-| wide characters (`<wchar.h>`), `iconv`, `getnameinfo`, the rest of C99's maths | nobody yet. `python3/port/` and `cde/compat/` hold what those two need |
+| wide characters (`<wchar.h>`), `iconv`, `getnameinfo`, the rest of C99's maths | nobody yet. Turn wide characters off in configure first. For a call that remains, carry a small replacement: Amix has only the C locale, so a character is one byte and one column. `cde/compat/lib/amix-compat.c` has `wcwidth` and others; `pre_configure` in `dropbear/build.sh` shows how to compile a file of your own into a configure-style program |
 | `openat` and its family, IPv6, preemptive threads | Amix's kernel has none |
 
 ### Adding a call
@@ -315,7 +316,7 @@ needs `-Wl,-rpath,/opt/amix/lib`. `-Wl,-Bstatic -lregex -Wl,-Bdynamic` links the
 
 **Why did `make recipes/vim` rebuild ncurses again?** Its line in the output says why: something
 ncurses is built from has changed since its last build, or the files it left have
-([The fast loop](#the-fast-loop)). vim itself is always built.
+([What is built again](#what-is-built-again)). vim itself is always built.
 
 **The build stops with `assembly in the tree and no ASM_REVIEWED`.** The source tree holds a `.s` or
 `.S` file, used or not. Make sure the build does not use it (configure switches such as
@@ -373,9 +374,9 @@ request.
 
 **Where do I ask, and why is CI red on my pull request?** Questions go to the project's Discussions
 or an issue (the top-level [`CONTRIBUTING.md`](../../CONTRIBUTING.md)), or on the pull request
-itself. CI is not yet required for a merge ([`docs/ci.md`](../../docs/ci.md)). Its `distfiles`
-job checks that every new source has a copy on `amigaux/amix-distfiles`, so for a new package or
-version it stays red until a maintainer uploads the copy.
+itself. CI is not yet required for a merge ([`docs/ci.md`](../../docs/ci.md)). Two jobs are expected
+to be red on a package's pull request until a maintainer acts: "host tests" and "source copies of
+changed pins" ([CI on a pull request](CONTRIBUTING.md#ci-on-a-pull-request)).
 
 ## The documents
 
