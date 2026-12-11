@@ -60,7 +60,10 @@ def host_tests(tmp):
     if not cc:
         check("a C compiler on this host", False, "no cc on PATH; every member's test needs it")
         return
-    flags = ["-O1", "-Wall", "-Werror", "-D_GNU_SOURCE", "-I", os.path.join(HERE, "compat-host")]
+    # the host's headers may define a call as a macro, or declare that an
+    # argument is never NULL; Amix's do neither
+    flags = ["-O1", "-Wall", "-Werror", "-Wno-nonnull-compare", "-Wno-nonnull",
+             "-D_GNU_SOURCE", "-D__NO_CTYPE", "-I", os.path.join(HERE, "compat-host")]
     shim = os.path.join(tmp, "amix.o")
     rc, out = run([cc, "-O1", "-Wall", "-Werror", "-c", os.path.join(HERE, "compat-host", "amix.c"), "-o", shim])
     check("compat-host/amix.c compiles", rc == 0, out)
@@ -74,7 +77,7 @@ def host_tests(tmp):
         check("%s: compiles on the host with its test" % call, rc == 0, out)
         if rc == 0:
             rc, out = run([exe])
-            check("%s: its test" % call, rc == 0 and out.startswith("ok " + call), out)
+            check("%s: its test" % call, rc == 0 and out.splitlines()[-1].startswith("ok %s: " % call), out)
 
 
 def main():
@@ -83,6 +86,9 @@ def main():
         rc, out = meta("check")
         check("build/pkg/common/compat is sound", rc == 0, out)
         host_tests(tmp)
+        rc, out = run(["sh", "-c", '. "$0"; echo "$COMPAT"',
+                       os.path.join(HERE, "recipes", "compat-test", "package.sh")])
+        check("the recipe compat-test lists every call", out.split() == meta("names")[1].split(), out)
 
         # a throwaway directory: one good member of ours, one from upstream
         d = os.path.join(tmp, "compat")
@@ -113,6 +119,11 @@ def main():
             rc, out = meta(*(args or ("check", "--dir", d)))
             check("refused: %s" % what, rc == 1 and want in out, "rc %d: %s" % (rc, out))
 
+        write(os.path.join(d, "two.c"), member("two", " * Uses: one\n", "OpenBSD, two.c",
+                                               "BSD-3-Clause AND ISC", bsd))
+        rc, out = meta("check", "--dir", d)
+        check("a file under two allowed licences passes", rc == 0, out)
+
         def put(name, text):
             return lambda: write(os.path.join(d, name), text)
 
@@ -121,6 +132,8 @@ def main():
         refused("no licence", "no `License:' line", put("one.c", member("one", lic="").replace(" * License: \n", "")))
         refused("a licence not on the list", "License: GPL-2.0 is not one of",
                 put("one.c", member("one", lic="GPL-2.0")))
+        refused("a licence not on the list among others", "License: BSD-3-Clause AND GPL-2.0 is not one of",
+                put("two.c", member("two", " * Uses: one\n", "OpenBSD, two.c", "BSD-3-Clause AND GPL-2.0", bsd)))
         refused("ours under another licence", "so License: MIT", put("one.c", member("one", lic="ISC")))
         refused("an upstream file without its copyright line", "no copyright",
                 put("two.c", member("two", origin="OpenBSD, two.c", lic="ISC")))

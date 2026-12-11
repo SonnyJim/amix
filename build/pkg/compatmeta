@@ -26,7 +26,7 @@ first comment holds these fields, one per line:
   Defines: <symbol>...      every global symbol it defines
   Origin: <where from>      `this repository', or the project, file and version
   License: <SPDX id>        MIT, BSD-2-Clause, BSD-3-Clause, ISC or
-                            public-domain
+                            public-domain, or some of them joined by AND
   Overrides: <symbol>...    those of Defines a stock or toolchain library also
                             has, replaced on purpose
   Programs-only: <why>      it keeps state, so no shared library may hold it
@@ -134,7 +134,7 @@ def resolve(name, text, calls):
                 raise Refused("compat/include/%s:%d: #endif of COMPAT_%s, which is not open"
                               % (name, n, end.group(1)))
             inside = None
-        elif "COMPAT_" in line and re.match(r"^\s*#\s*(if|elif|ifndef|ifdef)\b", line):
+        elif re.search(r"\bCOMPAT_", line) and re.match(r"^\s*#\s*(if|elif|ifndef|ifdef)\b", line):
             raise Refused("compat/include/%s:%d: a COMPAT_ condition that is not "
                           "`#ifdef COMPAT_<call>' on a line of its own" % (name, n))
         elif inside is None or (calls is not None and inside in calls):
@@ -203,8 +203,8 @@ def member_problems(d, call, stock):
     if out:
         return out
     defines, over = f["Defines"].split(), f.get("Overrides", "").split()
-    if f["License"] not in LICENSES:
-        out.append("%s: License: %s is not one of %s" % (where, f["License"], ", ".join(LICENSES)))
+    if any(l not in LICENSES for l in f["License"].split(" AND ")):
+        out.append("%s: License: %s is not one of %s, nor some of them joined by AND" % (where, f["License"], ", ".join(LICENSES)))
     elif f["Origin"] == OURS and f["License"] != "MIT":
         out.append("%s: Origin: %s, so License: MIT" % (where, OURS))
     elif f["Origin"] != OURS and f["License"] != "public-domain":
@@ -275,7 +275,7 @@ def dir_problems(d):
             out.append("compat/include/%s: COMPAT_%s, but there is no compat/%s.c" % (h, c, c))
     tests = os.path.join(d, "tests")
     for f in sorted(os.listdir(tests)) if os.path.isdir(tests) else ():
-        if f.endswith(".c") and f[:-2] not in have:
+        if f.endswith(".c") and f[:-2] not in have and f != "include.c":  # the headers' own
             out.append("compat/tests/%s: a test of no member" % f)
     return out
 
