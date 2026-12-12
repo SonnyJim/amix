@@ -9,7 +9,7 @@ LICENSE="MIT"
 
 SUMMARY="Periodically execute a command"
 DESC="A small command-line utility that periodically executes a command and displays its output."
-CATEGORY="system"
+CATEGORY="utility"
 SET="extra"
 
 URL=https://github.com/tj/watch/archive/refs/tags/0.4.0.tar.gz
