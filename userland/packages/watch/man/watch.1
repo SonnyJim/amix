@@ -1,0 +1,59 @@
+.TH WATCH 1 "December 2026" "watch 0.4.0" "User Commands"
+.SH NAME
+watch \- periodically execute a command
+.SH SYNOPSIS
+.B watch
+.RI [ options ]
+.I cmd
+.SH DESCRIPTION
+.B watch
+periodically executes a specified command.
+The default interval between executions is one second.
+The terminal is not cleared between iterations unless
+.B --clear
+is specified.
+.SH OPTIONS
+.TP
+.BR -q ", " --quiet
+Only output standard error.
+.TP
+.BR -x ", " --halt
+Stop executing when the command fails.
+.TP
+.BR -i ", " --interval " " n
+Set the interval between executions. The value may be specified
+in seconds or milliseconds. The default is one second.
+.TP
+.BR -c ", " --clear
+Clear the screen between iterations.
+.TP
+.BR -v ", " --version
+Display the version number and exit.
+.TP
+.BR -h ", " --help
+Display usage information and exit.
+.SH EXAMPLES
+Run a build command repeatedly:
+.PP
+.nf
+watch make
+.fi
+.PP
+Run a test command every five seconds:
+.PP
+.nf
+watch --interval 5 "make test"
+.fi
+.PP
+Stop when a command fails:
+.PP
+.nf
+watch --halt "make test"
+.fi
+.SH SEE ALSO
+.BR sh (1),
+.BR make (1)
+.SH AUTHOR
+The watch project contributors.
+.SH LICENSE
+MIT License.
