@@ -1,0 +1,29 @@
+#
+# prototype -- GNU nano 9.3 installed layout under /opt/amix.
+#
+# Authored package prototype. Pure file payload; no install scripts.
+#
+i pkginfo
+
+# Shared add-on prefix
+d none /opt 0755 root sys
+d none /opt/amix 0755 root sys
+
+# Executable
+d none /opt/amix/bin 0755 root sys
+f none /opt/amix/bin/nano 0755 root bin
+
+# Manual pages
+d none /opt/amix/man 0755 root sys
+d none /opt/amix/man/1 0755 root sys
+f none /opt/amix/man/1/nano 0644 root bin
+d none /opt/amix/man/whatis.d 0755 root sys
+f none /opt/amix/man/whatis.d/nano 0644 root bin
+
+# Documentation and licence
+d none /opt/amix/doc 0755 root sys
+d none /opt/amix/doc/nano 0755 root sys
+f none /opt/amix/doc/nano/AUTHORS 0644 root bin
+f none /opt/amix/doc/nano/COPYING 0644 root bin
+f none /opt/amix/doc/nano/NEWS 0644 root bin
+f none /opt/amix/doc/nano/README 0644 root bin
