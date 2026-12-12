@@ -19,7 +19,8 @@ has no SSH.
 Package: `dropbear`, category `network`, set `base` (on every install), MIT. The other licences of
 its parts (libtomcrypt and libtommath, public domain; the OpenSSH- and PuTTY-derived
 files, BSD/MIT) are in `/opt/amix/doc/dropbear/LICENSE`. It depends on
-`amix-base` for `rc.subr`. At run time it needs `/dev/urandom`, the 1.1 random
+`amix-base` for `rc.subr`, and on `sftp-server` (since 2026.94-12), which
+serves SFTP for OpenSSH's `scp` and `sftp`. At run time it needs `/dev/urandom`, the 1.1 random
 module. Built with GCC 14 (`-m68020-60 -mno-strict-align -O2`).
 
 ## Version: 2026.94
@@ -398,9 +399,11 @@ covers the big-endian and 32-bit word paths.
 
 ### Not here
 
-- **SFTP.** OpenSSH 9.0 and later copy with SFTP by default; use `scp -O`
-  against this system. An SFTP server would be its own port (it would go in
-  `/opt/amix/libexec/sftp-server`, the path the server already asks for).
+- **An SFTP server of its own.** SFTP is served by the `sftp-server` package
+  (OpenSSH's, in `/opt/amix/libexec/sftp-server`, the path the server asks
+  for), which this package depends on since 2026.94-12: OpenSSH 9.0 and later
+  copy with SFTP by default, and their `scp` and `sftp` then work against this
+  system. On a system without it, use `scp -O`.
 - **OpenSSH-format private keys** for `dbclient`: make keys with
   `dropbearkey` instead.
 
