@@ -1,0 +1,89 @@
+#!/bin/sh
+# postinstall -- preserve rc.conf settings and restart a running enabled
+# thttpd after an upgrade, so the next connection uses the new binary.
+
+ROOT=${PKG_INSTALL_ROOT:-/}
+
+if [ "$ROOT" = / ]; then
+    CONFIG=/etc/thttpd.conf
+    EXAMPLE=/opt/amix/share/examples/thttpd/thttpd.conf
+    RC_CONF=/etc/rc.conf
+else
+    CONFIG="$ROOT/etc/thttpd.conf"
+    EXAMPLE="$ROOT/opt/amix/share/examples/thttpd/thttpd.conf"
+    RC_CONF="$ROOT/etc/rc.conf"
+fi
+
+if [ ! -f "$CONFIG" ] && [ ! -d "$CONFIG" ]; then
+    if [ ! -f "$EXAMPLE" ]; then
+        echo "thttpd: default configuration not found: $EXAMPLE" >&2
+        exit 1
+    fi
+
+    cp "$EXAMPLE" "$CONFIG" || exit 1
+    chmod 0644 "$CONFIG" || exit 1
+fi
+
+# Add the disabled default only when no active assignment exists.
+if [ ! -f "$RC_CONF" ]; then
+    : > "$RC_CONF" || {
+        echo "thttpd: cannot create $RC_CONF" >&2
+        exit 1
+    }
+    chmod 0644 "$RC_CONF" || exit 1
+fi
+
+if grep '^thttpd=' "$RC_CONF" >/dev/null 2>&1; then
+    :
+else
+    printf '\nthttpd=n\n' >> "$RC_CONF" || {
+        echo "thttpd: cannot update $RC_CONF" >&2
+        exit 1
+    }
+    echo "thttpd: added thttpd=n to $RC_CONF"
+fi
+
+# Never operate on a service in an alternate installation root.
+[ "$ROOT" = / ] || exit 0
+
+if [ ! -f /usr/lib/amix/rc.subr ]; then
+    echo "thttpd: /usr/lib/amix/rc.subr not found; not restarted" >&2
+    exit 0
+fi
+
+P=/var/run/thttpd.pid
+pid=`cat "$P" 2>/dev/null`
+[ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || exit 0
+
+. /usr/lib/amix/rc.subr
+
+rc_enabled thttpd yes || {
+    echo "thttpd: /etc/rc.conf switches the server off; pid $pid is left running"
+    exit 0
+}
+
+echo "thttpd: restarting the running server (pid $pid) with the new binary"
+
+if sh /etc/init.d/thttpd stop; then
+    :
+else
+    echo "thttpd: failed to stop the running server; install still succeeds" >&2
+    exit 0
+fi
+
+if sh /etc/init.d/thttpd start; then
+    :
+else
+    echo "thttpd: start command failed" >&2
+fi
+sleep 2
+
+new=`cat "$P" 2>/dev/null`
+if [ -n "$new" ] && [ "$new" != "$pid" ] && kill -0 "$new" 2>/dev/null; then
+    echo "thttpd: the server runs again (pid $new)"
+else
+    echo "thttpd: the server did not start again; start it as root with" >&2
+    echo "thttpd: sh /etc/init.d/thttpd start" >&2
+fi
+
+exit 0

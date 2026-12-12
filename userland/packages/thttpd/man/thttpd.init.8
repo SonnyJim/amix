@@ -1,0 +1,41 @@
+.TH thttpd.init 8
+.SH NAME
+thttpd.init \- control the thttpd HTTP server service
+.SH SYNOPSIS
+.B /etc/init.d/thttpd
+.B start
+.br
+.B /etc/init.d/thttpd
+.B stop
+.br
+.B /etc/init.d/thttpd
+.B restart
+.SH DESCRIPTION
+.B thttpd.init
+controls the thttpd HTTP server using the system service conventions.
+.SH COMMANDS
+.TP
+.B start
+Start the server using its configured options and PID file.
+.TP
+.B stop
+Stop the running server.
+.TP
+.B restart
+Stop the server and start it again.
+.SH FILES
+.TP
+.B /etc/init.d/thttpd
+Service control script.
+.TP
+.B /etc/thttpd.conf
+Server configuration.
+.TP
+.B /var/run/thttpd.pid
+Server PID file.
+.TP
+.B /opt/amix/sbin/thttpd
+HTTP server executable.
+.SH SEE ALSO
+.BR thttpd (8),
+.BR thttpd.conf (5)

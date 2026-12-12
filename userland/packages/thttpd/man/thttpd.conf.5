@@ -1,0 +1,54 @@
+.TH thttpd.conf 5
+.SH NAME
+thttpd.conf \- configuration file for the thttpd HTTP server
+.SH DESCRIPTION
+The
+.B thttpd.conf
+file contains configuration options for the
+.B thttpd
+HTTP server.
+.PP
+Options are written one per line as a name followed by an equals sign
+and a value.  The option names correspond to the server's command-line
+options without their leading dash.
+.PP
+The package supplies this default configuration:
+.PP
+.nf
+port=80
+user=nobody
+cgipat=/cgi-bin/*
+dir=/var/www
+.fi
+.SH OPTIONS
+.TP
+.B port
+TCP port on which the server listens.  The supplied configuration uses
+port 80.
+.TP
+.B user
+Unprivileged account under which the server runs after starting.
+The supplied configuration uses
+.B nobody .
+.TP
+.B cgipat
+Pattern identifying URLs which are handled as CGI programs.
+The supplied configuration selects URLs below
+.BR /cgi-bin/ .
+.TP
+.B dir
+Document root used by the server.  The supplied configuration uses
+.BR /var/www .
+.SH FILES
+.TP
+.B /etc/thttpd.conf
+Active server configuration.
+.TP
+.B /opt/amix/share/examples/thttpd/thttpd.conf
+Example configuration installed by this package.  The post-install
+script copies it to
+.B /etc/thttpd.conf
+only when that file does not already exist.
+.SH SEE ALSO
+.BR thttpd (8),
+.BR thttpd.init (8)
