@@ -87,3 +87,7 @@ man watch
 The package supplies a manual page because the upstream source archive does not include one. The package manual page is maintained under `man/` in the AMIX package directory.
 
 The upstream README is installed separately from this package README.
+
+## Test Result
+
+The package has been tested on an Emulator
