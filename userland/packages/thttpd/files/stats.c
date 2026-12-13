@@ -330,7 +330,7 @@ int main(void)
         copy_capped(time_buf, sizeof(time_buf), "unavailable");
     }
 
-    printf("HTTP/1.0 200 OK\r\n");
+    /* A CGI header block: thttpd writes the status line itself. */
     printf("Content-Type: application/json\r\n");
     printf("Cache-Control: no-store\r\n");
     printf("\r\n");
