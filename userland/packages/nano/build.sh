@@ -50,6 +50,15 @@ post_build() {
 	}
 
 	echo "  nano: $(file src/nano)"
+
+	# the smoke test's pty driver: built here, left in the tree
+	# (tests/fixtures), not shipped
+	echo "$CC $AMIX_CFLAGS -include $AMIX_GCC14_DECLS -o ptyrun $HERE/tests/ptyrun.c" >> "$BUILD/make.log"
+	$CC $AMIX_CFLAGS -include "$AMIX_GCC14_DECLS" -o ptyrun "$HERE/tests/ptyrun.c" >> "$BUILD/make.log" 2>&1 || {
+		echo "[FAIL] tests/ptyrun.c did not build; see $BUILD/make.log" >&2
+		exit 1
+	}
+	echo "  box test helper built: ptyrun"
 }
 
 # syntax files whose names s5's 14 bytes cannot hold, and the names they
