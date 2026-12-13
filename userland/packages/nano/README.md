@@ -44,7 +44,7 @@ or copy `/opt/amix/share/examples/nano/sample.nanorc` to `~/.nanorc` (or to `/et
 remove the `#` in front of its `include /opt/amix/share/nano/*.nanorc` line; the sample's other
 lines explain each setting. The colours need a terminal type whose terminfo entry has colours
 (`tput colors` prints 8 or more); on one without, nano shows the text uncoloured. In the stock
-terminfo, `vt100`, `xterm` and `ansi` have none and `dtterm` has 8.
+terminfo, `vt100`, `xterm` and `ansi` have none; the `dtterm` entry the `cde` package installs has 8.
 
 Seven syntax files are renamed to fit the 14 bytes of a name on s5, so the package installs on an
 s5 file system too; the `*.nanorc` pattern finds them all the same. Their syntax names (what
@@ -121,7 +121,7 @@ tree. Two rolls give the same bytes.
 the test runs it on a pseudo-terminal with `tests/ptyrun` and types at it: an edit written with
 `^O` and left with `^X` (TERM=vt100), the minibar's line count, the browser's size column for a
 100-byte and a 3000-byte file (`100  B`, `2 KB`), every syntax file loaded by name (`-Y`) with no
-error, the colours on `TERM=dtterm`, the shipped `sample.nanorc`, and `rnano` refusing a command
+error, the colours on `TERM=dtterm` (where that entry is installed), the shipped `sample.nanorc`, and `rnano` refusing a command
 in restricted mode. It ends with `RES smoke PASS`.
 
 Built with `make recipes/nano` in the build container, every gate passing; two rolls were

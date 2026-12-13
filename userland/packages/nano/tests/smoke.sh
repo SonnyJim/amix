@@ -111,15 +111,22 @@ done
 [ $yn -gt 0 ] && [ $yb -eq 0 ] && ok "each of the $yn syntaxes loads by name (-Y) with no error"
 
 # colour on a terminal that has it: the stock terminfo's vt100 and xterm
-# entries have none, dtterm's has 8
+# entries have none; the dtterm entry the cde package installs has 8
 echo 'int main(void) { return 0; }' > t.c
 esc=`echo x | tr x '\033'`
 if [ "`tput -T dtterm colors 2>/dev/null`" -ge 8 ] 2>/dev/null; then
 	TERM=dtterm; export TERM
-	pty k y.scr $N --rcfile=`pwd`/rc t.c
+	# wait for the text itself: a key typed before nano has drawn it makes
+	# curses skip that update
+	cat > k.scr <<'EOF'
+wait return
+sleep 1
+send ^X
+EOF
+	pty k k.scr $N --rcfile=`pwd`/rc t.c
 	TERM=vt100; export TERM
 	[ $rc -eq 0 ] && has k.log "${esc}\[3[0-7]" && ok "TERM=dtterm: t.c is shown in colour (c.nanorc)" \
-		|| bad "TERM=dtterm: no colour sequence in the output for t.c (rc=$rc)"
+		|| bad "TERM=dtterm: no colour sequence in the output for t.c (rc=$rc, `wc -c < k.log | tr -d ' '` bytes) `cat k.err`"
 else
 	echo "RES skip no dtterm terminfo entry with colours"
 fi
