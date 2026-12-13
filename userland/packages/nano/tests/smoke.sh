@@ -110,11 +110,14 @@ for s in $names; do
 done
 [ $yn -gt 0 ] && [ $yb -eq 0 ] && ok "each of the $yn syntaxes loads by name (-Y) with no error"
 
-# colour on a terminal that has it: the stock terminfo's vt100 and xterm
-# entries have none; the dtterm entry the cde package installs has 8
+# colour on a terminal type that can show it: nano numbers the colour pairs
+# of a syntax from 14 up, so the entry needs pairs#16 or more.  None of the
+# stock entries has colours; the dtterm entry the cde package installs has
+# colors#8 but pairs#8, so this is skipped on a box with only those.
 echo 'int main(void) { return 0; }' > t.c
 esc=`echo x | tr x '\033'`
-if [ "`tput -T dtterm colors 2>/dev/null`" -ge 8 ] 2>/dev/null; then
+tc=`tput -T dtterm colors 2>/dev/null`; tp=`tput -T dtterm pairs 2>/dev/null`
+if [ "$tc" -ge 8 ] 2>/dev/null && [ "$tp" -ge 16 ] 2>/dev/null; then
 	TERM=dtterm; export TERM
 	# wait for the text itself: a key typed before nano has drawn it makes
 	# curses skip that update
@@ -128,7 +131,7 @@ EOF
 	[ $rc -eq 0 ] && has k.log "${esc}\[3[0-7]" && ok "TERM=dtterm: t.c is shown in colour (c.nanorc)" \
 		|| bad "TERM=dtterm: no colour sequence in the output for t.c (rc=$rc, `wc -c < k.log | tr -d ' '` bytes) `cat k.err`"
 else
-	echo "RES skip no dtterm terminfo entry with colours"
+	echo "RES skip colour: dtterm has colors '$tc' pairs '$tp', nano needs 8 and 16"
 fi
 
 # the sample nanorc as shipped
