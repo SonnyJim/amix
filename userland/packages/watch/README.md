@@ -2,7 +2,7 @@
 
 ## Overview
 
-`watch` periodically executes a command and displays its output in a full-screen terminal interface.
+`watch` periodically executes a command and prints its output. Unlike procps `watch`, it does not take over the screen: the terminal is cleared between runs only with `--clear`.
 
 This package provides `watch` 0.4.0 for AMIX.
 
@@ -81,7 +81,9 @@ Consult the installed manual page for the complete option list:
 man watch
 ```
 
-`watch` is a continuously running interactive program. Stop it with `Ctrl-C`.
+`watch` runs until it is interrupted with `Ctrl-C`, or with `-x` until the command fails.
+
+`watch --version` prints `0.3.1`: upstream's 0.4.0 tag left the version string in `src/watch.c` unchanged. The package keeps upstream's string.
 
 ## Packaging notes
 

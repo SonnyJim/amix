@@ -8,7 +8,14 @@ watch \- periodically execute a command
 .SH DESCRIPTION
 .B watch
 periodically executes a specified command.
-The default interval between executions is one second.
+The first argument that is not one of the options below starts the
+command; it and the arguments after it are joined with spaces and run with
+.BR "sh -c" .
+The default interval between executions is one second, counted from
+the end of one run to the start of the next.
+When the command exits with a non-zero status,
+.B watch
+prints that status on standard error.
 The terminal is not cleared between iterations unless
 .B --clear
 is specified.
@@ -21,17 +28,34 @@ Only output standard error.
 Stop executing when the command fails.
 .TP
 .BR -i ", " --interval " " n
-Set the interval between executions. The value may be specified
-in seconds or milliseconds. The default is one second.
+Set the interval between executions. A plain number is seconds;
+a number with a unit suffix,
+.BR ms ", " s ", " m ", " h ", " d ", " w " or " y ,
+is read in that unit, so
+.B 300ms
+is 300 milliseconds and
+.B 300
+is 300 seconds. The default is one second.
 .TP
 .BR -c ", " --clear
 Clear the screen between iterations.
 .TP
 .BR -v ", " --version
 Display the version number and exit.
+This release prints 0.3.1: upstream's 0.4.0 left the version string
+in its source unchanged.
 .TP
 .BR -h ", " --help
 Display usage information and exit.
+.SH EXIT STATUS
+.BR -h ,
+.B -v
+and a missing command exit with status 1.
+With
+.BR -x ,
+.B watch
+exits with the failed command's status.
+Otherwise it runs until it is interrupted.
 .SH EXAMPLES
 Run a build command repeatedly:
 .PP
