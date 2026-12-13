@@ -1,0 +1,15 @@
+# Safe file-size display formatting:
+# Replace unbounded sprintf with snprintf and pass the size value
+# using the correct unsigned integer type.
+
+--- a/src/browser.c
++++ b/src/browser.c
+@@ -213,7 +213,7 @@
+
+ 			/* Show the size if less than a terabyte, else show "(huge)". */
+ 			if (result < (1 << 10))
+-				sprintf(info, "%4ju %cB", (intmax_t)result, modifier);
++				snprintf(info, infomaxlen + 1, "%4ju %cB", (uintmax_t)result, modifier);
+ 			else
+ 				/* TRANSLATORS: Anything more than 7 cells gets clipped.
+ 				 * If necessary, you can leave out the parentheses. */
