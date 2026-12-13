@@ -1,0 +1,21 @@
+# package.sh -- GNU nano 9.3; assignments only.
+NAME=nano
+PKG=nano
+VERSION=9.3
+PKGREV=1
+SOURCE_EPOCH=1792564767   # nano-9.3 archive timestamp (2026-10-21 06:39:27 UTC)
+SUMMARY="GNU nano 9.3 - the friendly command-line text editor"
+DESC="GNU nano 9.3 is a small, user-friendly terminal text editor. Built for AMIX using ncurses, with AMIX compatibility patches for filesystem handling, terminal display, history formatting and process handling. Supports terminal resizing. UTF-8 and NLS support are unavailable with the current AMIX system libraries. Installs /opt/amix/bin/nano. Requires ncurses and zlib, plus AMIX system libraries for networking and pathname handling."
+CATEGORY=editor
+SET=extra
+LICENSE=GPL-3.0-or-later
+#URL=https://www.nano-editor.org/dist/v9/nano-9.3.tar.gz
+URL=https://mirror.nju.edu.cn/gnu/nano/nano-9.3.tar.gz
+SHA256=3208f3c459c64e4a4e0ef242d2653572a56ca9a6cfbdc4de5af4714594ae8836
+STYLE=configure
+TOOLCHAIN=gcc14
+PREFIX=/opt/amix
+DEPENDS=""
+BUILD_DEPENDS="ncurses zlib"
+PATCH_STRIP=1
+COMPAT="fnmatch isblank printf"
