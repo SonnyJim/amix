@@ -98,4 +98,31 @@ program is built or installed, and no SFTP client.
 
 ## Acceptance
 
-Not yet run.
+**Emulator, 2026-12-13, 10.6p2-1: PASS.** `sftpsrv-10.6p2-1.pkg`, 111616
+bytes, md5 `2d281c6f41ed932d171bffbeb0689b7a`, sha256 `a979df22…c1ea` (four
+rolls identical, the last on 2026-12-13). Kernel: the released kern30m -78
+(68030), a 1.1 install with dropbear 2026.94-11, on A4000 + Z3660 (68030)
+under the emulator; OpenSSH's `scp` and `sftp` on the host:
+
+- **Before:** plain `scp` to the box ended "sh:
+  /opt/amix/libexec/sftp-server: not found", rc 255.
+- **`apkg install dropbear`** on a system with neither package (both
+  removed first) installed `sftp-server` 10.6p2-1, then dropbear 2026.94-12,
+  rc 0; `pkgchk` clean for both. Run twice, on two rows.
+- **`apkg upgrade`** from dropbear 2026.94-11 upgraded dropbear and did not
+  pull in `sftp-server` (apkg adds no dependency on an upgrade); dropbear's
+  install script said so, and `apkg install sftp-server` then installed it,
+  rc 0.
+- **`tests/smoke.sh`:** 6 ok, no FAIL. **`tests/host.sh run`:** 14 ok, no
+  FAIL, on each of three installs: `scp` without `-O` both ways (200 kB, `sum
+  -r` equal on both ends), `scp -O` beside it, 9 MiB both ways (20–33 s each
+  way), and the `sftp` batch (`ls`, `put` and `get` of 200 kB and 9 MiB with
+  the same bytes back, `rename`, `mkdir`, `rmdir`, `rm`).
+- **dropbear's own `tests/host.sh`** with this package installed: 24 ok, no
+  FAIL, its plain `scp` (SFTP) row both ways included.
+- **Both ways a dependency** (this package depending on dropbear as well):
+  `apkg install dropbear` and `apkg install sftp-server` were each refused,
+  "dependency cycle", exit 5, nothing installed. So only dropbear depends on
+  this package.
+
+Not tested: real hardware, a 68040 or 68060 kernel, files over 2 GB.

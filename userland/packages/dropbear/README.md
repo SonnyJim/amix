@@ -417,6 +417,20 @@ covers the big-endian and 32-bit word paths.
 
 ## Acceptance
 
+**Emulator, 2026-12-13, 2026.94-12: PASS.** `dropbear-2026.94-12.pkg`,
+414720 bytes, md5 `1c7837d6dc8b588413e16f33340a9142`, sha256 `e1d70b93…dffa`
+(three rolls identical). Kernel: the released kern30m -78 (68030), a 1.1
+install with 2026.94-11, under the emulator:
+
+- **`apkg upgrade`** to 2026.94-12: rc 0, the running server restarted, and
+  `sftp-server` was not pulled in; the install's output named
+  `apkg install sftp-server`, which then installed it.
+- **`apkg install dropbear`** on a system with neither package: `sftp-server`
+  first, then dropbear, rc 0, and no line about `sftp-server`.
+- **`tests/smoke.sh` with `tests/host.sh`:** box 25 ok, host 24 ok, no FAIL;
+  OpenSSH's plain `scp` (SFTP) both ways and `scp -O` both ways.
+- `sftp-server`'s own acceptance (its README) ran on the same rows.
+
 **Emulator, 2026-12-08, 2026.94-11: PASS.** `dropbear-2026.94-11.pkg`,
 414208 bytes, md5 `e24bee3fcc8961c7428b920b501261f0`, sha256 `80f881ce…ee5c`
 (two rolls identical). The binary is 280586+3816+9500 bytes (text+data+bss).
