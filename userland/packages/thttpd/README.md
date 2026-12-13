@@ -1,174 +1,201 @@
 # thttpd 2.29
 
-Lightweight HTTP server ported to AMIX (Amiga UNIX System V 2.1c).
+thttpd, a small, standalone HTTP server, for Amix (Amiga UNIX System V 2.1c): it serves static
+files, makes directory listings, answers range requests, and runs CGI programs when asked to.
+It starts as root to bind port 80 and then runs as `nobody`. The package adds a boot script and
+an example statistics CGI. **The server is off after installation**: nothing listens on port 80
+until `/etc/rc.conf` says `thttpd=yes`. Stock Amix has no web server. The port was contributed
+through a pull request and finished by the maintainers.
 
-## Package
+Package: `thttpd`, category `network`, set `extra`, under `/opt/amix`. Built with GCC 14
+(`-m68020-60 -mno-strict-align -O2`).
 
-- **Name:** thttpd
-- **Version:** 2.29
-- **Revision:** 1
-- **Category:** network
-- **Set:** extra
-- **License:** BSD-2-Clause
-- **Install prefix:** `/opt/amix`
+## Source
 
-## Features
-
-- Small, standalone HTTP server.
-- Serves static files.
-- Generates directory listings when a directory has no configured index file.
-- Supports HTTP range requests.
-- Runs under an unprivileged account after startup.
-- Can run CGI programs via /var/www/cgi-bin
+thttpd 2.29 (23 May 2018), the latest release: upstream's own tarball from its author's site,
+`https://acme.com/software/thttpd/thttpd-2.29.tar.gz`, sha256
+`99c09f47da326b1e7b5295c45549d2b65534dce27c44812cf7eef1441681a397`.
 
 ## Installation layout
 
-| Path | Purpose |
+| Path | What |
 |---|---|
-| `/opt/amix/sbin/thttpd` | HTTP server executable |
-| `/opt/amix/man/8/thttpd` | Manual page |
-| `/etc/thttpd.conf` | Server configuration |
-| `/etc/init.d/thttpd` | Service control script |
-| `/var/www` | Document root |
-| `/var/run/thttpd.pid` | Runtime PID file |
+| `/opt/amix/sbin/thttpd` | the server |
+| `/etc/init.d/thttpd` | the boot script, linked as `/etc/rc2.d/S78thttpd` and `K38thttpd` in `/etc/rc0.d` and `/etc/rc1.d` |
+| `/opt/amix/share/examples/thttpd/thttpd.conf` | the default configuration |
+| `/opt/amix/share/examples/thttpd/index.html` | the default page |
+| `/opt/amix/share/examples/thttpd/stats.cgi`, `stats.html` | the statistics example (below) |
+| `/opt/amix/man/8/thttpd`, `thttpd.init`, `stats.cgi`; `/opt/amix/man/5/thttpd.conf` | the manual pages |
+| `/opt/amix/doc/thttpd/LICENSE`, `COMPAT-NOTICES` | the licences |
+
+and, made by the install script only where none exists, so they are yours from then on:
+
+| Path | What |
+|---|---|
+| `/etc/thttpd.conf` | the configuration, copied from the example when there is none |
+| `/var/www` | the document root, `root`, group `nobody`, mode 0755, made only when there is no `/var/www`, with the default `index.html` in it |
+| `thttpd=no` in `/etc/rc.conf` | added when the file has no `thttpd=` line |
+
+No path under `/var` is a package object, so the system's `/var` keeps its owner and mode
+(`bin bin` on the 1.1 image).
+
+## Installing and removing
+
+`apkg install thttpd` installs it. Nothing starts. To turn the server on:
+
+    # in /etc/rc.conf, change thttpd=no to
+    thttpd=yes
+    # then, or at the next boot:
+    sh /etc/init.d/thttpd start
+
+`sh /etc/init.d/thttpd stop | restart | status` do what they say; `stop` works whatever
+`rc.conf` says. A value of `thttpd=` other than `yes` or `no` counts as `no`. `thttpd_flags=` in
+`rc.conf` adds options for `thttpd(8)`. Starts and stops are logged in `/var/adm/rc.log`.
+
+An **upgrade or a reinstall** keeps `/etc/thttpd.conf`, everything in `/var/www` and the
+`thttpd=` line, and restarts a server that is running and switched on, so the next connection uses
+the new binary.
+
+**`apkg remove thttpd`** stops the server first, then removes the package's own files. It leaves:
+
+- `/etc/thttpd.conf`;
+- `/var/www` and everything in it: the default `index.html`, your own pages, and the
+  statistics example's files if you copied them there;
+- the `thttpd=` line in `/etc/rc.conf`;
+- the server's lines in `/var/adm/rc.log` and in the system log.
+
+Remove them by hand if you want them gone. A later install finds them and uses them as they are.
 
 ## Configuration
 
-The installed `/etc/thttpd.conf` contains:
+`/etc/thttpd.conf` as installed:
 
-```ini
-# thttpd configuration
-port=80
-dir=/var/www
-user=nobody
-```
+    port=80
+    user=nobody
+    dir=/var/www
+    #cgipat=/cgi-bin/*
 
-- `port=80` listens for HTTP connections on port 80.
-- `dir=/var/www` sets the document root.
-- `user=nobody` makes thttpd drop privileges to the existing `nobody` account.
+`thttpd.conf(5)` describes these; every other option is in `thttpd(8)`. Directory listings are
+made for a directory without an index file. Put your pages under `/var/www`; they must be readable
+by `nobody`. A changed configuration takes effect with `sh /etc/init.d/thttpd restart`.
 
-Directory listings are generated automatically when a requested directory does not contain an index file.
+CGI programs are off: the `cgipat` line is a comment. With it turned on, programs in
+`/var/www/cgi-bin` run as `nobody` for URLs below `/cgi-bin/`; each must be mode 755. Install
+only programs you trust there.
 
-Place website files under `/var/www`.
+**The log line `started as root without requesting chroot(), warning only`** is expected: thttpd
+writes it to the system log at every start when it runs without `chroot`. The supplied
+configuration does not use `chroot` (thttpd's `-r`), because in a chroot the document root is the
+whole file system the server and its CGI programs see: the programs, linked against
+`/usr/lib/libc.so.1`, and the devices in `/dev` that `syslog` writes through are outside it. The warning is left as it
+is; `chroot` on Amix is untested.
 
-## CGI
+## The statistics example
 
-CGI execution is restricted to `/var/www/cgi-bin` by:
+`stats.cgi` reports the system's state as one JSON object, and `stats.html` shows it as a page that
+refreshes every 10 seconds. They are an example, not active after installation: anyone who can
+reach port 80 would see the host name, the system identification (`uname -a`), the time since the
+boot, the number of logged-in users, and every mounted file system with its device and sizes.
+Every request also reads the whole of `/var/adm/wtmp` (also known as `/etc/wtmp`), which grows
+with every login. `stats.cgi(8)` says the same.
 
-```ini
-cgipat=/cgi-bin/*
-```
+To turn it on, as root:
 
-Install CGI programs in that directory. They must have executable permissions
-(for example, mode `0755`) and be readable by the `nobody` account.
+    mkdir -p /var/www/cgi-bin
+    cp /opt/amix/share/examples/thttpd/stats.cgi /var/www/cgi-bin/
+    cp /opt/amix/share/examples/thttpd/stats.html /var/www/
+    chmod 755 /var/www/cgi-bin /var/www/cgi-bin/stats.cgi
+    chmod 644 /var/www/stats.html
 
-CGI programs execute with the server's unprivileged `nobody` identity.
-Do not install CGI programs from untrusted sources.
+then remove the `#` in front of `cgipat=/cgi-bin/*` in `/etc/thttpd.conf` and run
+`sh /etc/init.d/thttpd restart`. The page is `http://<host>/stats.html`, the report
+`http://<host>/cgi-bin/stats.cgi`. To turn it off, remove the two files, or put the `#` back and
+restart.
 
-The CGI directory is installed as `root:nobody`, mode `0755`, so the server
-can execute programs there but cannot modify the directory.
+`stats.cgi` writes a plain CGI header block (`Content-Type: application/json`); thttpd adds the
+status line. It is built from `files/stats.c` in the `stage()` hook with the target compiler.
 
-## Security and permissions
+## Patches
 
-The document root is installed with:
+The patches are the contributor's, applied in name order. Four of them (01, 04, 05, 06) build up
+`amix_compat.h`, a header of declarations that 01 creates and includes in `fdwatch.c`,
+`libhttpd.c`, `mmc.c`, `thttpd.c` and `timers.c`.
 
-- Owner: `root`
-- Group: `nobody`
-- Mode: `0755`
-
-This allows the server to read and serve files without granting it write access to the document root.
-
-The configuration file is installed as `root:sys`, mode `0644`.
-
-The service starts with the privileges needed to bind to port 80. thttpd then changes to the configured `nobody` account.
-
-Do not make the document root writable by `nobody` unless a future application explicitly requires it.
-
-## Service management
-
-The package installs an init script at `/etc/init.d/thttpd`.
-
-Startup links:
-
-- `/etc/rc2.d/S78thttpd`
-- `/etc/rc1.d/K38thttpd`
-- `/etc/rc0.d/K38thttpd`
-
-The service uses the AMIX `rc.subr` helpers and can be controlled with:
-
-```sh
-/etc/init.d/thttpd start
-/etc/init.d/thttpd stop
-/etc/init.d/thttpd restart
-```
-
-The service is enabled by default unless `/etc/rc.conf` contains:
-
-```sh
-thttpd=no
-```
-
-Other configuration can be found in /etc/thttpd.conf
-
-## AMIX porting notes
-
-The port includes compatibility patches for AMIX's System V environment and older libc interfaces.
-
-Notable adaptations include:
-
-- Syslog ABI compatibility declarations.
-- Missing socket and system-call prototypes.
-- `waitpid()` compatibility in place of the unavailable `wait3()` path.
-- `uname()` for hostname retrieval.
-- `sysconf(_SC_OPEN_MAX)` for file descriptor limits.
-- AMIX-compatible handling of 32-bit `off_t` and `time_t` formatting.
-- 32-bit `long` formatting for file offsets, file sizes, and transferred-byte counts.
-
-AMIX defines `off_t` as a 32-bit `long`. The port therefore uses matching `%ld` conversions for HTTP `Content-Range` and `Content-Length` headers, directory listing sizes, and access-log byte counts. This avoids unsupported long-long format conversions.
-
-The HTTP header formatting paths use `my_snprintf()` and `vsnprintf()`, supplied through `libamixc99`.
-
-## Hardware requirements
-
-The `thttpd` executable contains floating-point instructions and requires
-an FPU (68881/68882, or an integrated 040/060 FPU).
-
-The `stats.cgi` executable does not require an FPU.
-
-## AMIX status page
-
-The package installs a small system status dashboard at
-`/var/www/index.html`. It displays system uptime, logged-in user count,
-filesystem usage, and the time the response was generated.
-
-The dashboard retrieves its data from `/cgi-bin/stats.cgi` every 10 seconds. The CGI program is built from `files/stats.c` during the package
-`stage()` hook using the framework's target compiler and AMIX build flags.
-It is installed as `/var/www/cgi-bin/stats.cgi`.
-
-
-## Build verification
-
-The package was successfully built with the GCC 14 AMIX cross-toolchain. The build passed the strict compiler, alignment, compatibility, prototype, ELF, undefined-symbol, dependency, FPU, 68060 instruction, long-long printf, and package datastream checks. The staged tree matched the 35 entries in the package prototype.
-
-The build verifies cross-compilation and package structure; it does not by itself constitute an on-machine runtime test.
-
-## Patch list
-
-Package source patches are maintained in `patches/` and applied by the normal package build process.
-
-| Patch | Description |
+| Patch | What |
 |---|---|
-| `01-amix-syslog-abi.patch` | Syslog ABI compatibility |
-| `02-amix-thttpd-prototypes.patch` | Missing writev prototype |
-| `03-amix-waitpid.patch` | waitpid compatibility |
-| `04-amix-accept-prototype.patch` | accept prototype |
-| `05-amix-getsockname-prototype.patch` | getsockname prototype |
-| `06-amix-socket-crypt-headers.patch` | Socket and crypt declarations |
-| `07-amix-uname-hostname.patch` | Hostname retrieval using uname |
-| `08-amix-fd-limit-sysconf.patch` | File descriptor limit handling |
-| `09-amix-syslog-stats-format.patch` | 32-bit statistics formatting for the AMIX syslog ABI |
-| `10-amix-offt-printf-format.patch` | 32-bit `off_t` and byte-count formatting in HTTP headers, directory listings, and access logs |
+| `01-amix-syslog-abi.patch` | `amix_compat.h`: `syslog`, `openlog` and `closelog` declared and bound to the libc's `_abi_syslog`, `_abi_openlog` and `_abi_closelog`; `shutdown` declared |
+| `02-amix-thttpd-prototypes.patch` | `thttpd.c`: the `writev` prototype the system headers lack |
+| `03-amix-waitpid.patch` | `thttpd.c`: `waitpid()` in place of the `wait3()` fallback |
+| `04-amix-accept-prototype.patch` | `amix_compat.h`: `socklen_t` and the `accept` prototype |
+| `05-amix-getsockname-prototype.patch` | `amix_compat.h`: the `getsockname` prototype |
+| `06-amix-socket-crypt-headers.patch` | `amix_compat.h`: `<sys/utsname.h>`, `<crypt.h>`, and the `socket`, `setsockopt`, `bind` and `listen` prototypes |
+| `07-amix-uname-hostname.patch` | `libhttpd.c`: the host name from `uname()` instead of `gethostname()` |
+| `08-amix-fd-limit-sysconf.patch` | `fdwatch.c`: the descriptor limit from `sysconf(_SC_OPEN_MAX)` instead of `getdtablesize()` and `getrlimit()` |
+| `09-amix-syslog-stats-format.patch` | `mmc.c`, `thttpd.c`: `%ld` for the statistics the server logs, as the system's `syslog` reads `%lld` as `%ld` |
+| `10-amix-offt-printf-format.patch` | `libhttpd.c`: `%ld` for the 32-bit `off_t` values in `Content-Range`, `Content-Length`, directory listings and the access log |
 
-## Upstream
+## Build notes
 
-https://acme.com/software/thttpd/
+- `post_configure` adds configure's `DEFS` and `INCLS` from the Makefile to `MAKE_CFLAGS`, which
+  replace the Makefile's own `CFLAGS` on the compile lines.
+- `make_args` sets `SUBDIRS=`: upstream's `cgi-src` and `extras` (htpasswd, makeweb, ssi and the
+  rest) are not built.
+- `COMPAT="printf"`: thttpd prints with `fprintf`, which then prints 64-bit values right.
+- Amix's `off_t` and `time_t` are 32-bit `long`s, hence the `%ld` formats of patches 09 and 10;
+  the HTTP headers go through `my_snprintf()`, which is libamixc99's `vsnprintf`
+  (`HAVE_VSNPRINTF`).
+- `stats.cgi` is compiled in `stage()` from `files/stats.c`, with the same flags, and linked
+  `-lsocket -lnsl`. It prints its 64-bit byte counts digit by digit, without a `%llu` format.
+
+## Hardware
+
+`thttpd` has 27 FPU instructions (the hourly statistics it logs use floating point) and needs an
+FPU: a 68881/68882, or the 68040's or 68060's own. `stats.cgi` has none.
+
+## Licence
+
+thttpd is BSD-2-Clause, copyright Jef Poskanzer; every source file compiled into the binary has
+the same text, which `files/LICENSE` carries. Upstream's `strerror.c`, under an older Berkeley
+licence, is not compiled in (configure finds `strerror` in the system's libc), so its text is not
+shipped. The package's own files (the example `stats.cgi` and its page, the default page, the boot
+and install scripts, the three manual pages of our own and the smoke test) are covered by the
+repository's MIT licence, whose text `files/LICENSE` also carries. Hence `LICENSE="BSD-2-Clause AND
+MIT"` in `package.sh`.
+
+## Gates
+
+Built with `make recipes/thttpd` in the build container, every gate passing: no implicit
+declarations, `-mno-strict-align` on every compile line, the m68k SVR4 ELF and undefined-symbol
+checks for `thttpd` and `stats.cgi`, the 68060 D4 gate (no 64-bit multiply or divide, `movep`,
+`cmp2`, `chk2` or `cas2`), the LLPRINTF gate, the FPU count above, every basename within 14
+bytes, and the prototype equal to the staged tree (33 paths). Two rolls are byte-identical.
+
+## Test result
+
+`tests/smoke.sh` runs on the box as root after the package is installed. It checks that the
+package is off (`thttpd=no` in `rc.conf`, the init script starts nothing, nothing listens on port
+80), switches it on in `rc.conf` and starts it with the init script, checks that it runs as
+`nobody`, and fetches from the box itself, with the stock `telnet` as the HTTP client: `/` (200,
+the right `Content-Length`), a range request (206, `Content-Range: bytes 10-19/<size>`) and a
+missing page (404). It then turns the statistics example on by the steps above: `stats.cgi`
+answers with one status line, `Content-Type: application/json` and a JSON object with its ten keys,
+and `stats.html` is served. It stops the server, switches it off again, checks that nothing
+listens, and puts back what it changed. It ends with `RES smoke PASS`.
+
+Run in Amiberry on an emulated 68030 machine with the amix 1.1 k30 base image, three rows:
+
+- **Fresh install** with `apkg` from a local repository: `pkgchk` clean, nothing on port 80,
+  `/var` still `bin bin` 0755, `tests/smoke.sh` printed `RES smoke PASS`. With the server and
+  the example switched on, `curl` on the host fetched `/` (200) and `/cgi-bin/stats.cgi` (200,
+  one status line, a body that Python's `json.loads` reads).
+- **Upgrade path**: with the server on and running, the site owner's own `index.html` and an
+  edited `/etc/thttpd.conf`, the package reinstalled over itself (`pkgadd -n`, as `apkg` runs
+  it): both files and the `thttpd=` line unchanged, the server restarted with a new pid, and
+  `curl` on the host got the owner's page.
+- **Removal** (`apkg remove`) of a running server with the example switched on: the server
+  stopped, nothing on port 80, every path of the package gone, `/var` unchanged, no line of the
+  contents database naming the package (only `pkgrm`'s header comment does), and left exactly
+  what the list above names: `/etc/thttpd.conf`, `/var/www` with `index.html`, `stats.html` and
+  `cgi-bin/stats.cgi`, and the `thttpd=` line.
+
+On that image `stats.cgi` reported `"uptime": "unavailable"`; the other values were the box's.
