@@ -20,13 +20,15 @@ has() { grep "$2" "$1" > /dev/null 2>&1; }
 lines() { wc -l < "$1" | tr -d ' '; }
 # seconds since midnight, for the interval timing
 now() { date '+%H %M %S' | awk '{ print $1 * 3600 + $2 * 60 + $3 }'; }
-# w <args...>: run watch, stdout in o.out, stderr in e.err, status in $rc
+# w <args...>: run watch in the foreground (the stock sh's `wait <pid>'
+# loses the status of a child that ended quickly), stdout in o.out, stderr
+# in e.err, status in $rc; runw.sh leaves its pid for the watchdog
 w() {
-	$W "$@" > o.out 2> e.err &
-	pid=$!
-	( sleep 60; kill $pid ) > /dev/null 2>&1 &
+	rm -f wpid
+	( sleep 60; [ -f wpid ] && kill `cat wpid` ) > /dev/null 2>&1 &
 	dog=$!
-	wait $pid; rc=$?
+	sh runw.sh $W "$@" > o.out 2> e.err; rc=$?
+	rm -f wpid
 	kill $dog > /dev/null 2>&1
 }
 
@@ -39,7 +41,13 @@ n=`wc -l < n.log | tr -d ' '`
 echo "run $n"
 [ $n -lt 3 ]
 EOF
+cat > runw.sh <<'EOF'
+echo $$ > wpid
+exec "$@"
+EOF
 esc=`echo x | tr x '\033'`
+# the status false returns here (255 on Amix, 1 elsewhere)
+false; f=$?
 
 # 1. version and usage (both exit 1, as upstream's source has it)
 w --version
@@ -56,7 +64,7 @@ has e.err '<cmd> required' && [ $rc -eq 1 ] && ok "no command: '<cmd> required',
 
 # 2. --halt on a failing command: one run, its exit status passed on
 w --halt false
-[ $rc -eq 1 ] && has e.err 'exit: 1' && ok "watch --halt false: rc 1 after one run, 'exit: 1' on stderr" \
+[ $rc -eq $f ] && has e.err "exit: $f" && ok "watch --halt false: rc $f (false's) after one run, 'exit: $f' on stderr" \
 	|| bad "watch --halt false rc=$rc: `cat e.err`"
 w -x 'echo hello; exit 7'
 [ $rc -eq 7 ] && [ "`cat o.out`" = "hello" ] && has e.err 'exit: 7' \
