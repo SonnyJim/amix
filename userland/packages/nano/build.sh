@@ -2,7 +2,8 @@
 # build.sh -- GNU nano 9.3 hooks for build/pkg/pkgbuild.sh.
 
 configure_args() {
-	echo --disable-threads
+	# the system nanorc nano reads first: /etc/nanorc (none is installed)
+	echo --disable-threads --sysconfdir=/etc
 }
 
 pre_configure() {
@@ -51,22 +52,42 @@ post_build() {
 	echo "  nano: $(file src/nano)"
 }
 
-stage() {
-	mkdir -p \
-		"$DEST$PREFIX/bin" \
-		"$DEST$PREFIX/man/man1" \
-		"$DEST$PREFIX/doc/nano"
+# syntax files whose names s5's 14 bytes cannot hold, and the names they
+# get (nano includes them by a *.nanorc pattern)
+SHORT_SYNTAX="autoconf:autoc changelog:chlog javascript:js makefile:make markdown:mdown nanohelp:nhelp nftables:nft"
 
-	cp src/nano "$DEST$PREFIX/bin/nano"
-	cp doc/nano.1 "$DEST$PREFIX/man/man1/nano.1"
+stage() {
+	b="$DEST$PREFIX"
+	mkdir -p \
+		"$b/bin" \
+		"$b/man/man1" \
+		"$b/man/man5" \
+		"$b/share/nano/extra" \
+		"$b/share/examples/nano" \
+		"$b/doc/nano"
+
+	cp src/nano "$b/bin/nano"
+	# rnano is nano in restricted mode (argv[0]); a hard link, as the stock
+	# pkgadd mangles a relative symlink target
+	ln "$b/bin/nano" "$b/bin/rnano"
+	cp doc/nano.1 doc/rnano.1 "$b/man/man1/"
+	cp doc/nanorc.5 "$b/man/man5/"
+
+	cp syntax/*.nanorc "$b/share/nano/"
+	cp syntax/extra/*.nanorc "$b/share/nano/extra/"
+	for m in $SHORT_SYNTAX; do
+		mv "$b/share/nano/${m%%:*}.nanorc" "$b/share/nano/${m#*:}.nanorc"
+	done
+	# sample.nanorc as configure wrote it: includes under /opt/amix/share/nano
+	cp doc/sample.nanorc "$b/share/examples/nano/sample.nanorc"
 
 	for f in COPYING NEWS README AUTHORS; do
-		[ ! -f "$f" ] || cp "$f" "$DEST$PREFIX/doc/nano/"
+		[ ! -f "$f" ] || cp "$f" "$b/doc/nano/"
 	done
 
-	chmod 0755 "$DEST$PREFIX/bin/nano"
-	chmod 0644 "$DEST$PREFIX/man/man1/nano.1"
-	chmod 0644 "$DEST$PREFIX/doc/nano"/*
+	chmod 0755 "$b/bin/nano"
+	chmod 0644 "$b/man/man1"/* "$b/man/man5"/* "$b/share/nano"/*.nanorc \
+		"$b/share/nano/extra"/* "$b/share/examples/nano"/* "$b/doc/nano"/*
 
 	. "$HERE/../tools/manpages.sh"
 	amix_man_relayout
