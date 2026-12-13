@@ -1,5 +1,8 @@
 #!/bin/sh
 # preremove -- stop thttpd before its executable and init script are removed.
+# /etc/thttpd.conf, /var/www and the thttpd= line of /etc/rc.conf are the
+# administrator's (postinstall made them only where none existed): they
+# stay, as rc.conf's lines stay for every other service.
 
 [ "${PKG_INSTALL_ROOT:-/}" = / ] || exit 0
 

@@ -16,18 +16,19 @@ make_args() {
 }
 
 stage() {
-    mkdir -p "$DEST$PREFIX/sbin" "$DEST$PREFIX/man/man8"
-    mkdir -p "$DEST$PREFIX/share/examples/thttpd"
+    EX="$DEST$PREFIX/share/examples/thttpd"
+    mkdir -p "$DEST$PREFIX/sbin" "$DEST$PREFIX/man/man8" "$EX"
     mkdir -p "$DEST/etc/init.d" "$DEST/etc/rc0.d"
     mkdir -p "$DEST/etc/rc1.d" "$DEST/etc/rc2.d"
-    mkdir -p "$DEST/var/www" "$DEST/var/www/cgi-bin"
 
     cp thttpd "$DEST$PREFIX/sbin/thttpd"
     cp thttpd.8 "$DEST$PREFIX/man/man8/thttpd.8"
     cp "$HERE/files/thttpd.init" "$DEST/etc/init.d/thttpd"
-    cp "$HERE/files/thttpd.conf" \
-        "$DEST$PREFIX/share/examples/thttpd/thttpd.conf"
-    cp "$HERE/files/index.html" "$DEST/var/www/index.html"
+    # postinstall copies thttpd.conf and index.html (into a new /var/www)
+    # only where none exists; stats.cgi and stats.html are an example
+    # the administrator turns on by hand (README.md)
+    cp "$HERE/files/thttpd.conf" "$HERE/files/index.html" \
+        "$HERE/files/stats.html" "$EX/"
 
     mkdir -p "$DEST$PREFIX/doc/thttpd"
     cp "$HERE/files/LICENSE" "$DEST$PREFIX/doc/thttpd/LICENSE"
@@ -43,9 +44,7 @@ stage() {
     amix_man "$HERE/man/stats.cgi.8" 8
     amix_man "$HERE/man/thttpd.init.8" 8
     amix_man_whatis
-    chmod 0644 "$DEST$PREFIX/share/examples/thttpd/thttpd.conf"
-    chmod 0755 "$DEST/var/www" "$DEST/var/www/cgi-bin"
-    chmod 0644 "$DEST/var/www/index.html"
+    chmod 0644 "$EX/thttpd.conf" "$EX/index.html" "$EX/stats.html"
 
     ln -sf /etc/init.d/thttpd "$DEST/etc/rc0.d/K38thttpd"
     ln -sf /etc/init.d/thttpd "$DEST/etc/rc1.d/K38thttpd"
@@ -56,8 +55,8 @@ stage() {
         return 1
     fi
     $CC $AMIX_CFLAGS $EXTRA_CFLAGS $MAKE_CFLAGS \
-        -o "$DEST/var/www/cgi-bin/stats.cgi" "$HERE/files/stats.c" -lsocket -lnsl || return 1
-    chmod 0755 "$DEST/var/www/cgi-bin/stats.cgi"
+        -o "$EX/stats.cgi" "$HERE/files/stats.c" -lsocket -lnsl || return 1
+    chmod 0755 "$EX/stats.cgi"
 
     echo "  thttpd staged: $DEST$PREFIX/sbin/thttpd"
 }

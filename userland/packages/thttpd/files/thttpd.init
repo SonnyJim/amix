@@ -1,6 +1,10 @@
 #!/bin/sh
 #
 # /etc/init.d/thttpd -- start, stop and restart the thttpd HTTP server.
+# Linked as /etc/rc2.d/S78thttpd and /etc/rc0.d, /etc/rc1.d K38thttpd.
+#
+# Off unless /etc/rc.conf says thttpd=yes (rc.conf(4)); thttpd_flags= in
+# rc.conf adds options for thttpd(8).  stop works whatever rc.conf says.
 
 RC_SUBR=${RC_SUBR:-/usr/lib/amix/rc.subr}
 THTTPD=${THTTPD:-/opt/amix/sbin/thttpd}
@@ -87,7 +91,7 @@ start() {
                 return 1
         fi
 
-        rc_enabled thttpd yes || return 0
+        rc_enabled thttpd no || return 0
 
         if [ ! -x "$THTTPD" ]; then
                 logmsg "no $THTTPD; not started"
