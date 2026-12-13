@@ -94,3 +94,8 @@ The upstream README is installed separately from this package README.
 ## Test Result
 
 The package has been tested on an Emulator
+
+Built with `make recipes/watch` in the build container, every gate passing; two rolls were
+byte-identical. Run in Amiberry on an emulated 68030 machine with the amix 1.1 k30 base image:
+installed with `apkg` from a local repository, `pkgchk` clean, `man watch` formats the page,
+`tests/smoke.sh` printed `RES smoke PASS`, and `pkgrm` removed the package again.
