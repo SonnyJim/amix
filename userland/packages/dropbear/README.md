@@ -310,6 +310,12 @@ covers the big-endian and 32-bit word paths.
   started with. Since 2026.94-9 the package's one install script,
   `postinstall`, stops and starts a server that is running, so the next
   connection gets the new binary; it says so in the install's output.
+  It also says when `/opt/amix/libexec/sftp-server` is missing, with the
+  command that installs it: `apkg upgrade` pulls in no dependency a new
+  version adds, so an upgrade from 2026.94-11 or earlier leaves SFTP out
+  until `apkg install sftp-server`. `scp -O` works meanwhile. A fresh
+  `apkg install dropbear` installs `sftp-server` first and prints nothing
+  about it.
   Open sessions are processes of their own and stay, the one running the
   upgrade too. A server that is not running, or that `dropbear=no` switches
   off, is left as it is. A restart that fails is said (start it by hand;
@@ -403,7 +409,9 @@ covers the big-endian and 32-bit word paths.
   (OpenSSH's, in `/opt/amix/libexec/sftp-server`, the path the server asks
   for), which this package depends on since 2026.94-12: OpenSSH 9.0 and later
   copy with SFTP by default, and their `scp` and `sftp` then work against this
-  system. On a system without it, use `scp -O`.
+  system. `apkg upgrade` from 2026.94-11 or earlier does not pull it in;
+  `apkg install sftp-server` does, and the upgrade's output says so. On a
+  system without it, use `scp -O`.
 - **OpenSSH-format private keys** for `dbclient`: make keys with
   `dropbearkey` instead.
 
