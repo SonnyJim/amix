@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-13 — nano 9.3-1, a new package, contributed (0d9d76eb, 7dbe2318..0f627a86)
+
+GNU nano 9.3 (GPL-3.0-or-later; editor, extra), a contributed port finished here. It ships nano and rnano (a hard link), nano(1), rnano(1), nanorc(5), 44 syntax files in /opt/amix/share/nano (7 renamed to fit s5's 14 bytes) and a sample nanorc in /opt/amix/share/examples/nano; no /etc/nanorc is installed. It is linked statically against ncurses 6.6 and has no run-time dependency. On top of the contribution: the browser's size column (it showed 0 B), the minibar's line count, a bus error when loading the four syntax files that use #rgb colours (the stock sscanf ignores h in %hX), zlib and libmail dropped from the link, the release fetched from nano-editor.org, and a smoke test that drives nano on a pty. Syntax colours need a terminal entry with at least 16 colour pairs; the stock entries and cde's dtterm have fewer, so highlighting loads but shows no colour there. Tested in emulation on the 68030 kernel. NOTICE names watch (MIT) and nano.
+
 ## 2026-12-13 — watch 0.4.0-1, a new package, contributed (6b68589a..1c182121, 5d2efab0..4dffa9a5)
 
 tj/watch 0.4.0 (MIT), a contributed port: it runs a command at an interval, prints its output, and clears the screen only with --clear. COMPAT supplies nanosleep, printf, strtoll and strtoull; one patch makes vasprintf's second pass use vsnprintf. On top of the contribution: the MIT licence text (files/LICENSE, headed by the copyright line of src/watch.c), tests/smoke.sh, a man page checked against --help, and the README's test result. `watch --version` prints 0.3.1, the string upstream left in its 0.4.0 source. Tested in emulation on the 68030 kernel: install with apkg, the smoke test, removal.
