@@ -14,7 +14,7 @@ This package provides `watch` 0.4.0 for AMIX.
 - **SHA256:** `d37ead189a644661d219b566170122b80d44f235c0df6df71b2b250f3b412547`
 - **License:** MIT
 
-The upstream source archive identifies the MIT licence in its `package.json` files. It does not contain a separate licence text file.
+The upstream source archive identifies the MIT licence in its `package.json` files. It does not contain a separate licence text file, so the package ships `files/LICENSE`: the SPDX `MIT` text headed by the copyright line of `src/watch.c` in the 0.4.0 archive, `Copyright (c) 2011 TJ Holowaychuk <tj@vision-media.ca>`. The bundled `deps/ms` files carry `Copyright (c) 2012 TJ Holowaychuk` (MIT in its `package.json`); `deps/asprintf` carries `copyright (c) 2014 joseph werle` and names no licence in the archive.
 
 ## AMIX build
 
@@ -58,6 +58,7 @@ The package installs:
 | `/opt/amix/man/1/watch` | Manual page |
 | `/opt/amix/man/whatis.d/watch` | Manual-page index fragment |
 | `/opt/amix/doc/watch/Readme.md` | Upstream README |
+| `/opt/amix/doc/watch/LICENSE` | Licence text (`files/LICENSE`) |
 | `/opt/amix/doc/watch/COMPAT-NOTICES` | Compatibility notices |
 
 ## Usage

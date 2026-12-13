@@ -12,6 +12,8 @@ stage() {
 	mkdir -p "$b/bin" "$b/doc/watch"
 	cp watch "$b/bin/watch"
 	cp Readme.md "$b/doc/watch/Readme.md"
+	# upstream ships no licence file: files/LICENSE (see README.md)
+	cp "$HERE/files/LICENSE" "$b/doc/watch/LICENSE"
 
 	# Install the package's man page and generate its whatis entry.
 	. "$HERE/../tools/manpages.sh"
