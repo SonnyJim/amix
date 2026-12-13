@@ -1,0 +1,42 @@
+.TH stats.cgi 8
+.SH NAME
+stats.cgi \- report system statistics as JSON for thttpd
+.SH DESCRIPTION
+.B stats.cgi
+is a CGI program installed with the thttpd package.  It reports
+system information in JSON format for retrieval through the web server.
+.PP
+The report includes system identification, uptime, the number of
+logged-in users, an update timestamp, and mounted filesystem
+statistics.
+.PP
+The program is intended to be invoked by the web server, not run
+directly from an interactive shell.
+.SH URL
+The supplied thttpd configuration maps the CGI directory to:
+.PP
+.nf
+/cgi-bin/stats.cgi
+.fi
+.PP
+With the default server port, the local URL is:
+.PP
+.nf
+http://127.0.0.1/cgi-bin/stats.cgi
+.fi
+.SH FILES
+.TP
+.B /var/www/cgi-bin/stats.cgi
+Installed CGI executable.
+.TP
+.B /var/adm/utmp
+Current login records used for the logged-in user count.
+.TP
+.B /var/adm/wtmp
+Historical accounting records used to determine boot time.
+.TP
+.B /etc/mnttab
+Mounted filesystem table.
+.SH SEE ALSO
+.BR thttpd (8),
+.BR thttpd.conf (5)
