@@ -11,7 +11,6 @@ pre_configure() {
     export gl_cv_func_fnmatch_posix=yes
 
     NC="$AMIX_BUILD_ROOT/ncurses/dest$PREFIX"
-    ZLIB="$AMIX_BUILD_ROOT/zlib/dest$PREFIX"
 
     [ -f "$NC/include/ncurses/ncurses.h" ] || {
         echo "[FAIL] ncurses headers missing from $NC" >&2
@@ -19,15 +18,6 @@ pre_configure() {
     }
     [ -f "$NC/lib/libncurses.a" ] || {
         echo "[FAIL] libncurses.a missing from $NC" >&2
-        exit 1
-    }
-
-    [ -f "$ZLIB/include/zlib.h" ] || {
-        echo "[FAIL] zlib headers missing from $ZLIB" >&2
-        exit 1
-    }
-    [ -f "$ZLIB/lib/libz.a" ] || {
-        echo "[FAIL] libz.a missing from $ZLIB" >&2
         exit 1
     }
 
@@ -42,9 +32,9 @@ pre_configure() {
         exit 1
     fi
 
-    export CPPFLAGS="-I$NC/include/ncurses -I$NC/include -I$ZLIB/include"
-    export LDFLAGS="-L$NC/lib -L$ZLIB/lib"
-    export LIBS="-lnsl -lmail -L/usr/ccs/lib -lgen -lz"
+    export CPPFLAGS="-I$NC/include/ncurses -I$NC/include"
+    export LDFLAGS="-L$NC/lib"
+    export LIBS="-lnsl -lgen"
 }
 
 post_configure() {
