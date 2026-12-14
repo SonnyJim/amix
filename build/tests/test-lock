@@ -159,6 +159,19 @@ try:
     got = open(os.path.join(d, "lock")).read().splitlines()
     check("a file beside the packages: its line, with its size and sha256",
           rc == 0 and "beside kspace amix-cdboot 4 %s" % sha("boot") in got, e)
+    # a draft (a package directory with no commit) is never locked
+    d = os.path.join(tmp, "out-draft")
+    shutil.copytree(out, d)
+    if os.path.exists(os.path.join(d, "lock")):
+        os.remove(os.path.join(d, "lock"))
+    write(os.path.join(d, "build/userland/zlib/BUILD.txt"),
+          "zlib 1.2.13-8 (zlib) toolchain gcc14\ndraft no-commit\npkg pkg/zlib-1.2.13-8.pkg md5 x size 4\n")
+    rc, o, e = run(top, d)
+    check("a draft's BUILD.txt: refused, named, no lock written",
+          rc == 1 and "zlib/BUILD.txt: a draft, built from a package directory with no commit" in e
+          and not os.path.exists(os.path.join(d, "lock")), e)
+    rc, o, e = run(top, d, "--check", os.path.join(out, "lock"))
+    check("--check of a draft: refused the same way", rc == 1 and "a draft, built from" in e, e)
     # a lock with nothing behind it is refused
     nothing = os.path.join(tmp, "out-nothing")
     os.makedirs(os.path.join(nothing, "build"))
