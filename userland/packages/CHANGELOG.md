@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-14 — packager docs for licence texts and drafts; libjpeg names its licence text (b283c610, 6393420d)
+
+- README, CONTRIBUTING and docs/first-package.md describe `LICENSE_TEXT`, `COPYRIGHT`, draft builds and `COMPAT=bzero`.
+- libjpeg names its README as its licence text. libjpeg 9f-1 is not rebuilt; its bytes are unchanged.
+
 ## 2026-12-13 — thttpd 2.29-1, a new package, contributed (1606a2b5, 357934b7..66dee3a4, f5530c49, 6cc24645)
 
 thttpd 2.29 (BSD-2-Clause AND MIT; network, extra), a contributed port finished here: a small HTTP server under /opt/amix with a boot script (S78/K38) that leaves it off until /etc/rc.conf says thttpd=yes. The install script never writes /etc/rc.conf (off is the boot script's own default); it makes /etc/thttpd.conf and the document root /var/www, with a default index.html, only where none exists. None of these is package-owned, so an upgrade keeps them and removal leaves them (the README lists them). An upgrade restarts a running, enabled server. On top of the contribution: the server is off by default (thttpd=n had counted as yes) and the package leaves /etc/rc.conf as it was, also at removal; the statistics CGI and its page are an opt-in example in /opt/amix/share/examples/thttpd, with CGI off in the shipped thttpd.conf, and the CGI's doubled status line is fixed; /var is no longer re-owned (the prototype names nothing under /var); the licence text is in UTF-8 without the strerror.c text that is not compiled in; and a smoke test that fetches through the stock telnet. The server needs an FPU. Tested in emulation on the 68030 kernel: fresh install with the smoke test and host fetches, the upgrade path, and removal. NOTICE names thttpd.

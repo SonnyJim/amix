@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-14 — licence texts, draft builds, clearer gate messages, COMPAT=bzero (30d1c3e3, dcb5d16b)
+
+- A recipe names its licence text with `LICENSE_TEXT` (a file it ships, or `spdx` for a text from build/pkg/licenses) and may give a `COPYRIGHT` line. A recipe whose package ships no licence text is refused.
+- A package directory with no commit yet builds as a draft: epoch 946684800, a `-draft` PSTAMP, "draft no-commit" in BUILD.txt. `make dist`, the catalogs and mklock refuse drafts.
+- `EXTRA_CFLAGS`, `MAKE_CFLAGS`, `ASM_REVIEWED`, `ZERO_OK` or `AMIX_LL_PRINTF_REVIEWED` set in package.sh is refused with a message naming the variable and build.sh, where it was silently dropped before.
+- Gate messages name build.sh and the gate that failed.
+- `COMPAT=bzero` gives a package bzero as a function.
+- No published package changes: a full dist rebuilt every package of the published lock to the same bytes.
+
 ## 2026-12-11 — COMPAT: the libc calls Amix lacks; unchanged dependencies are kept (59c26e70, b4751d4a, 9cc6ef51, b75c62d4)
 
 - A recipe lists the missing libc calls it needs, `COMPAT="strtoll mkstemp"`, and the build compiles them into the package from build/pkg/common/compat: 29 calls with their headers, a licence notice in the package, and gates that refuse an unknown or unused one. Each has a test that runs as m68k code on the build host and, in the compat-test package, on Amix.
