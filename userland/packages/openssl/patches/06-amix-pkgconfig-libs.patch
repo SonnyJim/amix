@@ -1,0 +1,13 @@
+# AMIX: Keep package-local compatibility archives out of pkg-config metadata.
+# AMIX: The actual OpenSSL link command needs the AMIX compatibility archive,
+# AMIX: but downstream packages must not inherit its build-tree path through
+# AMIX: Libs.private. Provide a separate pkg-config link-library variable
+# AMIX: while preserving the real libraries needed to build OpenSSL.
+
+--- a/Configurations/unix-Makefile.tmpl
++++ b/Configurations/unix-Makefile.tmpl
+@@ -383,0 +384 @@
++LIB_PKGCONFIG_EX_LIBS=$(LIB_EX_LIBS)
+@@ -968 +969 @@
+-	    echo 'Libs.private: $(LIB_EX_LIBS)'; \
++	    echo 'Libs.private: $(LIB_PKGCONFIG_EX_LIBS)'; \
