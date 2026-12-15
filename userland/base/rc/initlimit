@@ -29,21 +29,24 @@ then
 	exit 2
 fi
 
-# The value, in a subshell of its own: IFS and set -- stay there. Plain
-# [0-9] patterns, one for each length, so no shell's [!...] is relied on.
+# The value, in a subshell of its own: IFS and set -- stay there. IFS is
+# = for the read alone: the Bourne shell splits every word on IFS, the =
+# of a test as well. Plain [0-9] patterns, one for each length, so no
+# shell's [!...] is relied on.
 v=
 if [ -f "$INITLIMIT_FILE" ] && [ -r "$INITLIMIT_FILE" ]
 then
 	v=`
-	IFS='='
 	while :
 	do
 		k= x=
+		IFS='='
 		read k x
 		e=$?
+		IFS=' 	
+'
 		if [ "$k" = ULIMIT ]
 		then
-			IFS=' 	'
 			set -- = $x
 			case $2 in
 			[0-9]|[0-9][0-9]|[0-9][0-9][0-9]|[0-9][0-9][0-9][0-9]|[0-9][0-9][0-9][0-9][0-9]|[0-9][0-9][0-9][0-9][0-9][0-9]|[0-9][0-9][0-9][0-9][0-9][0-9][0-9]|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]|[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9])

@@ -65,6 +65,11 @@ rmdir "$D"
 file 'ULIMIT=999999999\n'
 same "nine digits (above the hard limit): unchanged" "3000 3000" "$(lim 'ulimit 3000')"
 
+# The Bourne shell (/sbin/sh) splits every word on IFS, a test's = as well,
+# which no host shell does: IFS is = once, for the read alone.
+ifs=$(awk "/IFS='='/ { n++; getline a; getline b; getline c; print n, a, b, c }" "$here/initlimit" | tr -s ' \t' ' ')
+same "IFS is = for the read alone" "1 read k x e=\$? IFS=' " "$ifs"
+
 # the command and its arguments as given, its status passed on
 file 'ULIMIT=2000\n'
 out=$(env INITLIMIT_FILE="$D" $SH "$here/initlimit" printf '[%s]' 'a b' '' 'c*' 2>&1)
