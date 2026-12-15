@@ -2483,6 +2483,9 @@ sed -n 's/^DIR //p' \$F | while read d; do
 sed -n 's/^FILE //p' \$F | while read p c; do
     mkdir -p \$(dirname \$R\$p); echo "\$c" > \$R\$p
     echo "\$p f none 0644 root sys \$(wc -c < \$R\$p) 1 1700000000 \$I" >> \$C; done
+sed -n 's/^COPY //p' \$F | while read p h; do
+    mkdir -p \$(dirname \$R\$p); cp "\$h" \$R\$p
+    echo "\$p f none 0644 root sys \$(wc -c < \$R\$p) 1 1700000000 \$I" >> \$C; done
 # a module's device node (C3-5 v4 §1.2): pkgadd makes it (mknod, or a
 # stand-in file when the tests do not run as root) and records it as a
 # c line in the contents DB, as heirloom's pkginstall does
@@ -2510,6 +2513,9 @@ while [ \$# -gt 0 ]; do
 done
 R=\$APKG_ROOT\$T
 C=\$R/var/sadm/install/contents
+# the files only this instance owns go, as pkgrm removes them
+awk -v i="\$I" '\$2 == "f" && \$NF == i && NF == 10 { print \$1 }' \$C |
+    while read p; do rm -f "\$R\$p"; done
 awk -v i="\$I" '{ keep = 1
     for (k = 2; k <= NF; k++) { t = \$k; sub(/^[^A-Za-z0-9]+/, "", t)
         sub(/[\\\\:].*/, "", t); if (t == i) keep = 0 }
@@ -3236,6 +3242,84 @@ done
 grep -qx "name kernel-k46" "$REC/kernel-k46" 2>/dev/null \
     && ok "the installed kernel-k46 is untouched by the refused kerndev" \
     || bad "kernel-k46 record after kerndev" "$(ls "$REC")"
+mkkcat "$KR/catalog" "$KCAT_K110"
+"$APKG" -c "$KCONF" update >/dev/null 2>&1
+
+# --- remove of a module another member still names in depend= ---------
+# kbootset's gate 3 (C3-5 §2) refuses a generation where a module's
+# .moddata depend= names a module that is not in it.  apkg asks before the
+# pkgrm: the remove is refused (exit 5), nothing changes.  Stand-in objects
+# with a real .moddata (tests/mkmod.py): mtop depends on mbase, mside on
+# mbasex (a longer name: no match).
+for m in "mbase MBASE46 name=mbase" "mtop MTOP46 name=mtop depend=mbase" \
+         "mside MSIDE46 name=mside depend=mbasex,"; do
+    set -- $m; o=$1; i=$2; shift 2
+    python3 "$TESTS/mkmod.py" "$WORK/$o.o" "$@"
+    printf 'DIR /etc\nDIR /etc/conf\nDIR /etc/conf/mod.d\nCOPY /etc/conf/mod.d/%s %s\n' "$o" "$WORK/$o.o" \
+        | python3 "$TESTS/mkds.py" "$KR/pkgs/kernel/$o-1.0.pkg" "$i" 1.0
+done
+mkkcat "$KR/catalog" "$KCAT_K110
+$(for o in mbase mtop mside; do kline $o-k46 1.0 module k46 k46.1.0 $PIN kernel/$o-1.0.pkg \
+    pkginst=$(echo $o | tr a-z A-Z)46; done)"
+"$APKG" -c "$KCONF" update >/dev/null 2>&1
+KG=$WORK/ktgt-dep; KGR=$ROOT$KG
+"$APKG" -c "$KCONF" -R "$KG" install kernel-k46 mbase-k46 mtop-k46 mside-k46 >/dev/null 2>&1
+[ -f "$KGR/etc/conf/mod.d/mtop" ] && [ -f "$KGR/var/apkg/kpkg/MBASE46" ] \
+    && ok "depend fixture: kernel-k46, mbase, mtop (depend=mbase), mside installed -R" \
+    || bad "depend fixture" "$(ls -R "$KGR/etc/conf" "$KGR/var/apkg/kpkg" 2>&1)"
+cp "$KGR/var/sadm/install/contents" "$WORK/dep.contents"
+DEPMSG="apkg: mbase-k46: mtop (mtop-k46) depends on mbase; kbootset would refuse the next generation, nothing was removed (remove that package first)"
+kreset
+run 5 "remove of a module another member names in depend= is refused (exit 5)" \
+    "$APKG" -c "$KCONF" -R "$KG" remove mbase-k46
+[ "$OUT" = "$DEPMSG" ] && ok "... with one line naming the module and the package that need it" \
+    || bad "depend refusal message" "$OUT"
+[ ! -s "$SHIMLOG" ] && [ ! -s "$KLOG" ] && [ ! -f "$KGR/var/apkg/txn" ] \
+    && [ -f "$KGR/var/apkg/kpkg/MBASE46" ] && [ -f "$KGR/etc/conf/mod.d/mbase" ] \
+    && cmp -s "$WORK/dep.contents" "$KGR/var/sadm/install/contents" \
+    && ok "... before anything: no pkgrm, no kbootset, no journal; record, object and contents unchanged" \
+    || bad "the refused remove changed something" "$(cat "$SHIMLOG" "$KLOG")"
+run 5 "remove by the pkginst is refused the same way" "$APKG" -c "$KCONF" -R "$KG" remove MBASE46
+run 5 "-n remove predicts the refusal" "$APKG" -c "$KCONF" -R "$KG" -n remove mbase-k46
+run 5 "--force-remove-essential does not override it" \
+    "$APKG" -c "$KCONF" -R "$KG" --force-remove-essential remove mbase-k46
+run 5 "purge is refused the same way" "$APKG" -c "$KCONF" -R "$KG" purge mbase-k46
+mkdir -p "$KGR/etc/conf/modreg.d" "$KGR/etc/conf/modreg.local.d"
+printf 'param mtop.x=1\ndisabled\n# disable\n' > "$KGR/etc/conf/modreg.d/mtop"
+run 5 "a param line, 'disabled' and a commented disable keep mtop in the generation" \
+    "$APKG" -c "$KCONF" -R "$KG" remove mbase-k46
+[ ! -s "$SHIMLOG" ] && [ ! -s "$KLOG" ] && ok "... and nothing ran" || bad "refusal ran something" "$(cat "$SHIMLOG")"
+printf '  disable \t# off for now\n' > "$KGR/etc/conf/modreg.local.d/mtop"
+kreset
+run 0 "with mtop disabled (modreg.local.d) mbase-k46 is removed" \
+    "$APKG" -c "$KCONF" -R "$KG" remove mbase-k46
+[ "$(grep -c . "$KLOG")" -eq 2 ] && ok "... and the generation is built and committed" \
+    || bad "remove with the dependent disabled" "$(cat "$KLOG")"
+rm -f "$KGR/etc/conf/modreg.d/mtop" "$KGR/etc/conf/modreg.local.d/mtop"
+"$APKG" -c "$KCONF" -R "$KG" install mbase-k46 >/dev/null 2>&1
+kreset
+run 0 "the dependent first: remove mtop-k46" "$APKG" -c "$KCONF" -R "$KG" remove mtop-k46
+[ "$(grep -c . "$KLOG")" -eq 2 ] && grep -qx "pkgrm -R $KG -n -E -a $ROOT/var/apkg/admin MTOP46" "$SHIMLOG" \
+    && ok "... pkgrm MTOP46, one build and commit" || bad "remove mtop" "$(cat "$SHIMLOG" "$KLOG")"
+kreset
+run 0 "then the module: remove mbase-k46" "$APKG" -c "$KCONF" -R "$KG" remove mbase-k46
+[ "$(grep -c . "$KLOG")" -eq 2 ] && [ ! -f "$KGR/var/apkg/kpkg/MBASE46" ] \
+    && ok "... pkgrm MBASE46, its record gone, one build and commit" || bad "remove mbase" "$(cat "$SHIMLOG" "$KLOG")"
+# the trap an older apkg left: mbase removed under mtop, every build refused
+"$APKG" -c "$KCONF" -R "$KG" install mbase-k46 mtop-k46 >/dev/null 2>&1
+APKG_ROOT=$ROOT "$WORK/bin/kpkgrm-shim" -R "$KG" -n -a x MBASE46
+rm -f "$KGR/var/apkg/kpkg/MBASE46" "$KGR/etc/conf/mod.d/mbase"
+kreset; echo build=4 > "$WORK/kb.mode"
+run 7 "in the trap, a build refused at a gate (remove mside-k46: exit 7)" \
+    "$APKG" -c "$KCONF" -R "$KG" remove mside-k46
+echo "$OUT" | grep -qxF "apkg: the installed module mtop (mtop-k46) depends on mbase, which is not in the generation: install the package of mbase again, or 'apkg remove mtop-k46'" \
+    && ! echo "$OUT" | grep -q "every installed module fits" \
+    && ok "... names the missing dependency and the way out" || bad "trap diagnosis" "$OUT"
+kreset
+run 0 "out of the trap: install mbase-k46 again" "$APKG" -c "$KCONF" -R "$KG" install mbase-k46
+[ "$(grep -c . "$KLOG")" -eq 2 ] && [ -f "$KGR/var/apkg/kpkg/MBASE46" ] \
+    && ok "... laid, recorded, built and committed" || bad "trap recovery" "$(cat "$SHIMLOG" "$KLOG")"
+kreset
 mkkcat "$KR/catalog" "$KCAT_K110"
 "$APKG" -c "$KCONF" update >/dev/null 2>&1
 

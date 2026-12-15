@@ -2029,6 +2029,10 @@ int cmd_remove(const struct conf *cf, struct catalog *cat,
                APKG_ESSENTIAL_PARAM, ess);
         forced = 1;
     }
+    /* a module another member still names in depend= stays (gate 3);
+     * --force-remove-essential does not override it */
+    if (kspace && (rc = kspace_remove_depends(cf, name, pkginst)) != EX_OK)
+        return rc;
     if (txn_refuse_if_pending(cf) != 0)
         return EX_USAGE;
     announce_kspace(kspace);
