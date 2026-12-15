@@ -12,7 +12,7 @@ restarts the commands it lists.
 The file shipped with the base package is the system's own, from release
 2.1p2a, with one line added and
 .B /sbin/initlimit
-put before the command of eleven entries (below).
+put before the command of ten entries (below).
 .SS Format
 Each entry is one line of four fields separated by colons:
 .PP
@@ -126,7 +126,7 @@ not here.
 .PP
 Each of these, from
 .B /etc/sysinit
-on, runs through
+on, but the console login, runs through
 .BR initlimit (1M),
 as in
 .PP
@@ -149,7 +149,10 @@ files as big as a login may, not only up to the kernel's 256 MiB.
 The
 .BR dlm ,
 .B autopush
-and console set-up entries start nothing that stays, and are as before.
+and console set-up entries start nothing that stays, and are as before;
+so is the console login, as
+.B login
+sets the limit itself.
 A line added for a command of your own gets the same limit when it starts
 with
 .BR /sbin/initlimit .

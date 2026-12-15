@@ -14,15 +14,17 @@
 # initlimit (rc/initlimit) gives a command the file size limit of a login,
 # ULIMIT in /etc/default/login, so that what the boot starts is not held to
 # the kernel's 256 MiB. Its entries: /etc/sysinit (which starts flopd and
-# scrmenu), brc, the power-failure shutdown, the rc scripts, sac and the
-# console getty. The dlm line, autopush and the sioc line run nothing that
-# stays. Each listed id must be there once, its process a plain command.
+# scrmenu), brc, the power-failure shutdown, the rc scripts and sac. The
+# dlm line, autopush and the sioc line run nothing that stays; the console
+# getty is left as it is: login sets the limit itself, and a console login
+# is there even when /sbin/initlimit is not. Each listed id must be there
+# once, its process a plain command.
 #
 # MIT licence, see LICENSE at the top of the repository.
 set -eu
 DLM='dlm::sysinit:/sbin/modadmin -B </dev/console >/dev/console 2>&1'
 LIMIT=/sbin/initlimit
-IDS='S2 mt p3 s0 s1 s2 s3 s5 s6 sac con'
+IDS='S2 mt p3 s0 s1 s2 s3 s5 s6 sac'
 stock="$1/etc/inittab"
 want=$(awk '$2 == "etc/inittab" { print $1 }' "$2")
 got=$(sha256sum < "$stock" | cut -c1-64)

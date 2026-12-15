@@ -33,12 +33,13 @@ case $(sed -n 1p "$T/inittab") in *:initdefault:*) ok ;; *) bad "line 1 is not i
 # the entries run through initlimit, and only they
 L='/sbin/initlimit '
 got=$(awk -F: -v l="$L" 'index($4, l) == 1 { printf "%s ", $1 }' "$T/inittab")
-[ "$got" = "S2 mt p3 s0 s1 s2 s3 s5 s6 sac con " ] && ok || bad "entries through initlimit: [$got]"
-[ "$(grep -c "$L" "$T/inittab")" -eq 11 ] && ok || bad "initlimit elsewhere in the file"
+[ "$got" = "S2 mt p3 s0 s1 s2 s3 s5 s6 sac " ] && ok || bad "entries through initlimit: [$got]"
+[ "$(grep -c "$L" "$T/inittab")" -eq 10 ] && ok || bad "initlimit elsewhere in the file"
 grep '^s2:23:wait:/sbin/initlimit /etc/rc2 >/dev/console 2>&1 </dev/console$' "$T/inittab" > /dev/null &&
 	ok || bad "the rc2 entry is not as expected"
-grep '^con:123:respawn:/sbin/initlimit /etc/getty console console	# System console' "$T/inittab" > /dev/null &&
-	ok || bad "the console entry is not as expected"
+# the console login is the stock entry: login sets the limit itself
+grep '^con:123:respawn:/etc/getty console console	# System console' "$T/inittab" > /dev/null &&
+	ok || bad "the console entry is not the stock one"
 # dropping line 2 and the initlimit words gives back the stock bytes
 sed -e 2d -e "s|:$L|:|" "$T/inittab" | cmp -s - "$SYS/etc/inittab" && ok || bad "without line 2 and initlimit the file is not the stock one"
 [ $(($(wc -l < "$T/inittab") - $(wc -l < "$SYS/etc/inittab"))) -eq 1 ] && ok || bad "more than one line added"

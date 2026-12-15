@@ -58,9 +58,11 @@ runs each entry that starts lasting processes through it
 the
 .B rc
 scripts, the power-failure shutdown,
-.BR sac (1M)
-and the console login, so that everything the boot starts has the
-limit of a login.
+.BR sac (1M),
+so that everything the boot starts has the limit of a login.
+The console login is left as it is:
+.B login
+sets the limit itself.
 .PP
 The hard limit becomes the same value.
 A process may lower its limit, but only
@@ -133,6 +135,45 @@ s2:23:wait:/sbin/initlimit /etc/rc2 >/dev/console 2>&1 </dev/console
 .fi
 .PP
 and reboot.
+.SS When /sbin/initlimit is missing
+The package lays
+.B /sbin/initlimit
+before its
+.BR /etc/inittab ,
+so an update stopped half-way leaves the old file, which does not need it.
+Should the program be gone while the entries name it, none of them runs:
+no
+.BR /etc/sysinit ,
+so no file system check; no
+.B rc
+script, so no file systems besides the root, no network, no daemons; and
+.B sac
+is started again and again until
+.B init
+gives up on it for a while.
+Shutting down does not halt the machine either, as
+.B rc0
+does not run.
+The console login still works.
+Log in there as
+.B root
+and either put the program back (from a backup, or by adding the base
+package again with
+.BR "pkgadd \-d" ),
+or take the word
+.B /sbin/initlimit
+out of the entries:
+.PP
+.nf
+.ft CW
+sed 's|:/sbin/initlimit |:|' /etc/inittab > /tmp/inittab
+cp /tmp/inittab /etc/inittab
+.ft R
+.fi
+.PP
+then
+.B "init 6"
+to start again.
 .SH EXIT STATUS
 That of
 .IR command ;
