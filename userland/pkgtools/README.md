@@ -92,6 +92,12 @@ and says so in one line (exit 1, nothing removed):
 `apkg` passes `-E` for these two cases itself, and only to an engine that takes it (`APKGENG`
 1.12.13 or newer). The stock `/usr/sbin/pkgrm` has no such guards and is left as it is.
 
+From apkg 0.3.18.4 `apkg remove` keeps a module package while another installed module names
+its module in `depend=` (monsw under z3660rtg): kbootset would refuse every later boot
+generation without it. Remove the dependent package first. A system an older apkg left in
+that state (every generation refused at gate 3, the committed one still boots) gets out with
+`apkg install` of the module package again.
+
 ### Repairing the factory contents database
 
 Worth doing on any factory install, whether or not you use `apkg` — the corrupt record is what
