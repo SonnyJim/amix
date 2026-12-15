@@ -1507,6 +1507,8 @@ int kspace_has_records(const struct conf *cf)
     return any;
 }
 
+static int depend_missing(const struct conf *cf);
+
 void kspace_diagnose(const struct conf *cf)
 {
     struct krec mr;
@@ -1517,6 +1519,7 @@ void kspace_diagnose(const struct conf *cf)
     char kname[256];
     char why[768];
     int n;
+    int nd;
 
     n = 0;
     d = opendir(cf->kpkgdir);
@@ -1540,11 +1543,12 @@ void kspace_diagnose(const struct conf *cf)
     }
     if (d != NULL)
         closedir(d);
+    nd = depend_missing(cf);
     if (n > 0)
         warnx2("upgrade %s ('apkg upgrade' with no names takes every newer "
                "package) or 'apkg remove' %s, and the generation is built "
                "then", n == 1 ? "it" : "them", n == 1 ? "it" : "them");
-    else
+    else if (nd == 0)
         warnx2("every installed module fits its kernel by kabi and pin; "
                "kbootset's line above names the gate ('kbootset status' "
                "shows the store)");
@@ -1984,4 +1988,378 @@ int kspace_trigger(const struct conf *cf, struct txn *t)
     printf("apkg: %s\n", last[0] != '\0' ? last :
            "kbootset commit done; power-cycle to boot it");
     return EX_OK;
+}
+
+/* ---------------- a remove that gate 3 would refuse (C3-5 §2) ----------
+ *
+ * `kbootset build` takes every entry of <root>/etc/conf/mod.d (but those
+ * whose name starts with '.') that no `disable` line in modreg.d or
+ * modreg.local.d drops, and refuses at gate 3 a `depend=` (the module's
+ * .moddata, C3-1 §3) naming a module not in the generation.  A remove
+ * that takes away a module another member still names would leave a
+ * system whose every later build is refused, so cmd_remove asks here
+ * first.  The 1.1 kbootset has no dry compose to ask instead, so this
+ * reads the same inputs the same way: members by readdir, the section of
+ * type 13 or named .moddata, "MD2" at offset 4, key=value strings from
+ * offset 8 to an empty one (the last depend= wins), names split on ','
+ * and compared byte for byte, and a `disable` line (leading blanks,
+ * trailing blanks, '#' comments) in either file, which no later line
+ * undoes.  Every other gate 3 rule is about the members that stay, which
+ * a remove does not change. */
+
+#define MDCAP 2048
+
+static unsigned long be32(const unsigned char *p)
+{
+    return ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) |
+           ((unsigned long)p[2] << 8) | (unsigned long)p[3];
+}
+
+static unsigned be16(const unsigned char *p)
+{
+    return ((unsigned)p[0] << 8) | (unsigned)p[1];
+}
+
+static int read_at(FILE *fp, unsigned long off, unsigned char *buf,
+                   unsigned n)
+{
+    if (fseek(fp, (long)off, SEEK_SET) != 0)
+        return -1;
+    return fread(buf, 1, n, fp) == n ? 0 : -1;
+}
+
+/* the value of the module object's .moddata depend= into out ("" when it
+ * has none); 0 read, -1 not an object kbootset can read (it refuses that
+ * one at its own gate, whatever is removed) */
+static int moddata_depend(const char *path, char *out, unsigned cap)
+{
+    FILE *fp;
+    unsigned char eh[52];
+    unsigned char sh[40];
+    unsigned char md[MDCAP + 1];
+    unsigned char nm[9];
+    unsigned long shoff, stroff, off, size;
+    unsigned shentsize, shnum, shstrndx;
+    unsigned i, p, n;
+    int found;
+
+    out[0] = '\0';
+    fp = fopen(path, "rb");
+    if (fp == NULL)
+        return -1;
+    if (read_at(fp, 0, eh, sizeof(eh)) != 0 ||
+        memcmp(eh, "\177ELF\001\002", 6) != 0) {
+        fclose(fp);
+        return -1;
+    }
+    shoff = be32(eh + 32);
+    shentsize = be16(eh + 46);
+    shnum = be16(eh + 48);
+    shstrndx = be16(eh + 50);
+    stroff = 0;
+    if (shentsize < 40 || shnum == 0 ||
+        (shstrndx < shnum &&
+         read_at(fp, shoff + (unsigned long)shstrndx * shentsize, sh,
+                 40) != 0)) {
+        fclose(fp);
+        return -1;
+    }
+    if (shstrndx < shnum)
+        stroff = be32(sh + 16);
+    found = 0;
+    off = size = 0;
+    for (i = 0; i < shnum; i++) {
+        if (read_at(fp, shoff + (unsigned long)i * shentsize, sh, 40) != 0) {
+            fclose(fp);
+            return -1;
+        }
+        memset((char *)nm, 0, sizeof(nm));
+        if (shstrndx < shnum)
+            (void)read_at(fp, stroff + be32(sh), nm, 9);
+        if (be32(sh + 4) == 13 || memcmp(nm, ".moddata", 9) == 0) {
+            found++;
+            off = be32(sh + 16);
+            size = be32(sh + 20);
+        }
+    }
+    if (found != 1 || size < 12 || size > MDCAP ||
+        read_at(fp, off, md, (unsigned)size) != 0 ||
+        memcmp(md + 4, "MD2", 4) != 0) {
+        fclose(fp);
+        return -1;
+    }
+    fclose(fp);
+    md[size] = '\0';
+    for (p = 8; p < size && md[p] != '\0'; p += n + 1) {
+        n = (unsigned)strlen((char *)md + p);
+        if (strncmp((char *)md + p, "depend=", 7) == 0 && n - 7 < cap) {
+            memcpy(out, md + p + 7, n - 7);
+            out[n - 7] = '\0';
+        }
+    }
+    return 0;
+}
+
+/* 1 when a line of the file is `disable` (C2-4 §11) */
+static int modreg_disables(const char *path)
+{
+    FILE *fp;
+    char line[512];
+    char *p;
+    char *h;
+    int off;
+
+    fp = fopen(path, "r");
+    if (fp == NULL)
+        return 0;
+    off = 0;
+    while (!off && fgets(line, (int)sizeof(line), fp) != NULL) {
+        h = strchr(line, '#');
+        if (h != NULL)
+            *h = '\0';
+        for (p = line; *p == ' ' || *p == '\t'; p++)
+            ;
+        if (strncmp(p, "disable", 7) != 0)
+            continue;
+        for (p += 7; *p == ' ' || *p == '\t'; p++)
+            ;
+        off = *p == '\0' || *p == '\n' || *p == '\r';
+    }
+    fclose(fp);
+    return off;
+}
+
+static int mod_disabled(const struct conf *cf, const char *name)
+{
+    char *d;
+    char *path;
+    int off;
+
+    d = cat3(cf->root, cf->target, "/etc/conf/modreg.d/");
+    path = cat2(d, name);
+    off = modreg_disables(path);
+    free(path);
+    free(d);
+    if (off)
+        return 1;
+    d = cat3(cf->root, cf->target, "/etc/conf/modreg.local.d/");
+    path = cat2(d, name);
+    off = modreg_disables(path);
+    free(path);
+    free(d);
+    return off;
+}
+
+/* 1 when name is one of the comma-separated names of list */
+static int depend_names(const char *list, const char *name)
+{
+    unsigned n;
+    const char *c;
+
+    n = (unsigned)strlen(name);
+    for (;;) {
+        c = strchr(list, ',');
+        if ((c != NULL ? (unsigned)(c - list) : (unsigned)strlen(list)) == n &&
+            n > 0 && strncmp(list, name, n) == 0)
+            return 1;
+        if (c == NULL)
+            return 0;
+        list = c + 1;
+    }
+}
+
+/* the module objects (/etc/conf/mod.d/<name>) a pkginst owns, and the
+ * owner of one object */
+struct modown_ctx {
+    const char *pkginst;     /* collect this one's objects ...         */
+    char **names;
+    int n;
+    const char *path;        /* ... or find the owner of this path     */
+    char owner[64];
+};
+
+static int modown_cb(void *vctx, const char *path, int type, char **pkgs,
+                     int npkgs)
+{
+    struct modown_ctx *c;
+
+    c = (struct modown_ctx *)vctx;
+    if (type != 'f' || strncmp(path, "/etc/conf/mod.d/", 16) != 0 ||
+        path[16] == '\0' || strchr(path + 16, '/') != NULL)
+        return 0;
+    if (c->path != NULL) {
+        if (strcmp(path, c->path) != 0 || npkgs < 1)
+            return 0;
+        pkg_token(pkgs[0], c->owner, sizeof(c->owner));
+        return 1;
+    }
+    if (contents_owns(pkgs, npkgs, c->pkginst)) {
+        c->names = (char **)xrealloc((char *)c->names,
+                                     (unsigned)((c->n + 1) * sizeof(char *)));
+        c->names[c->n++] = xstrdup(path + 16);
+    }
+    return 0;
+}
+
+/* the package of a module object: its record's name line, else the
+ * pkginst owning the object, else the module's own name */
+static void module_package(const struct conf *cf, const char *mod,
+                           char *out, unsigned cap)
+{
+    struct modown_ctx c;
+    struct krec r;
+    char *path;
+
+    memset((char *)&c, 0, sizeof(c));
+    path = cat2("/etc/conf/mod.d/", mod);
+    c.path = path;
+    (void)contents_walk(cf, modown_cb, &c);
+    free(path);
+    if (c.owner[0] != '\0' && rec_read(cf, c.owner, &r) == 0 &&
+        r.name[0] != '\0')
+        copystr(out, cap, r.name);
+    else
+        copystr(out, cap, c.owner[0] != '\0' ? c.owner : mod);
+}
+
+/* "<module> (<package>)", or the module alone when they are one name */
+static void dependent_label(const struct conf *cf, const char *mod,
+                            char *out, unsigned cap)
+{
+    char pkg[256];
+
+    module_package(cf, mod, pkg, sizeof(pkg));
+    copystr(out, cap, mod);
+    if (strcmp(pkg, mod) != 0 && strlen(mod) + strlen(pkg) + 4 < cap) {
+        strcat(out, " (");
+        strcat(out, pkg);
+        strcat(out, ")");
+    }
+}
+
+/* the members that stay and still name one of gone[] in depend=, each
+ * "<module> (<package>) depends on <gone>", joined into msg; their count */
+static int depend_gaps(const struct conf *cf, char **gone, int ngone,
+                       char *msg, unsigned cap)
+{
+    DIR *d;
+    struct dirent *de;
+    char *dir;
+    char *path;
+    char dep[MDCAP];
+    char label[160];
+    int nbad;
+    int i;
+    int skip;
+
+    msg[0] = '\0';
+    nbad = 0;
+    dir = cat3(cf->root, cf->target, "/etc/conf/mod.d/");
+    d = opendir(dir);
+    while (d != NULL && (de = readdir(d)) != NULL) {
+        if (de->d_name[0] == '.')
+            continue;
+        skip = 0;
+        for (i = 0; i < ngone; i++)
+            if (strcmp(de->d_name, gone[i]) == 0)
+                skip = 1;
+        if (skip || mod_disabled(cf, de->d_name))
+            continue;
+        path = cat2(dir, de->d_name);
+        i = moddata_depend(path, dep, sizeof(dep));
+        free(path);
+        if (i != 0)
+            continue;
+        for (i = 0; i < ngone; i++) {
+            if (!depend_names(dep, gone[i]))
+                continue;
+            dependent_label(cf, de->d_name, label, sizeof(label));
+            if (strlen(msg) + strlen(label) + strlen(gone[i]) + 16 < cap) {
+                if (nbad > 0)
+                    strcat(msg, ", ");
+                strcat(msg, label);
+                strcat(msg, " depends on ");
+                strcat(msg, gone[i]);
+            }
+            nbad++;
+        }
+    }
+    if (d != NULL)
+        closedir(d);
+    free(dir);
+    return nbad;
+}
+
+int kspace_remove_depends(const struct conf *cf, const char *name,
+                          const char *pkginst)
+{
+    struct modown_ctx c;
+    char msg[1024];
+    int nbad;
+    int i;
+
+    memset((char *)&c, 0, sizeof(c));
+    c.pkginst = pkginst;
+    (void)contents_walk(cf, modown_cb, &c);
+    nbad = c.n > 0 ? depend_gaps(cf, c.names, c.n, msg, sizeof(msg)) : 0;
+    if (nbad > 0)
+        warnx2("%s: %s; kbootset would refuse the next generation, "
+               "nothing was removed (remove %s first)", name, msg,
+               nbad == 1 ? "that package" : "those packages");
+    for (i = 0; i < c.n; i++)
+        free(c.names[i]);
+    if (c.names != NULL)
+        free((char *)c.names);
+    return nbad > 0 ? EX_DEPS : EX_OK;
+}
+
+/* after a gate refusal: every member that stays in the generation and
+ * names in depend= a module that is not there (gone, or disabled), with
+ * the way out; the count */
+static int depend_missing(const struct conf *cf)
+{
+    DIR *d;
+    struct dirent *de;
+    char *dir;
+    char *path;
+    char dep[MDCAP];
+    char label[160];
+    char *p;
+    char *c;
+    int n;
+
+    n = 0;
+    dir = cat3(cf->root, cf->target, "/etc/conf/mod.d/");
+    d = opendir(dir);
+    while (d != NULL && (de = readdir(d)) != NULL) {
+        if (de->d_name[0] == '.' || mod_disabled(cf, de->d_name))
+            continue;
+        path = cat2(dir, de->d_name);
+        if (moddata_depend(path, dep, sizeof(dep)) != 0) {
+            free(path);
+            continue;
+        }
+        free(path);
+        for (p = dep; *p != '\0'; p = c + 1) {
+            c = strchr(p, ',');
+            if (c != NULL)
+                *c = '\0';
+            path = cat2(dir, p);
+            if (*p != '\0' && (!file_exists(path) || mod_disabled(cf, p))) {
+                module_package(cf, de->d_name, label, sizeof(label));
+                warnx2("the installed module %s (%s) depends on %s, which "
+                       "is not in the generation: install the package of "
+                       "%s again, or 'apkg remove %s'", de->d_name, label,
+                       p, p, label);
+                n++;
+            }
+            free(path);
+            if (c == NULL)
+                break;
+        }
+    }
+    if (d != NULL)
+        closedir(d);
+    free(dir);
+    return n;
 }

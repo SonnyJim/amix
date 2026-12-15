@@ -13,7 +13,12 @@
 # kbootset through a wrapper that adds what a host build needs (--image,
 # the box facts).  kbootset's gate 1 then compares every member with the
 # `file` line apkg wrote; gate 2 compares the record's kabi with the
-# kernel's sidecar.
+# kernel's sidecar.  Last, a module kernel with two module packages, the
+# second's .moddata depend= naming the first: apkg's refusal to remove the
+# first (gate 3's inputs, read by apkg) is checked against what the real
+# kbootset's gate 3 does with the same tree.  The objects are the 1.1
+# repository's monsw and z3660rtg (k46) when AMIX_K46_MODS names a
+# directory holding them, else stand-ins from tests/mkmod.py.
 #
 # Not part of the run-tests.sh count: it needs the dlm kit, a host cc and
 # zlib.  The kit is the first argument, else $AMIX_DLM, else kernel/dlm
@@ -155,12 +160,25 @@ if [ "\$cmd" = build ]; then
 fi
 exec $KB \$opts --image $IMG --offset 65536 \$cmd
 EOF
-chmod +x "$WORK/bin/pkgadd" "$WORK/bin/kbootset"
+# the pkgrm stand-in: deletes the instance's files and its contents lines
+cat > "$WORK/bin/pkgrm" <<'EOF'
+#!/bin/sh
+T=; I=
+while [ $# -gt 0 ]; do
+    case "$1" in -R) T=$2; shift 2 ;; -a) shift 2 ;; -n|-E) shift ;;
+    *) I=$1; shift ;; esac
+done
+C=$T/var/sadm/install/contents
+awk -v i="$I" '$2 == "f" && $NF == i { print $1 }' $C | while read p; do rm -f "$T$p"; done
+grep -v " $I\$" $C > $C.t; mv "${C:?}.t" "${C:?}"
+rm -rf "${T:?}/var/sadm/pkg/${I:?}"
+EOF
+chmod +x "$WORK/bin/pkgadd" "$WORK/bin/pkgrm" "$WORK/bin/kbootset"
 cat > "$WORK/apkg.conf" <<EOF
 repo=file://$WORK/repo
 cachedir=$WORK/cache
 pkgadd=$WORK/bin/pkgadd
-pkgrm=/bin/false
+pkgrm=$WORK/bin/pkgrm
 admin=$WORK/admin
 kbootset=$WORK/bin/kbootset
 EOF
@@ -211,6 +229,64 @@ OUT=$("$WORK/bin/kbootset" -R "$T" --journal "$T/var/kbootset/journal" build 2>&
 [ $rc -eq 4 ] && echo "$OUT" | grep -q "gate 1" \
     && ok "kbootset gate 1 refuses a member that no longer matches apkg's record" \
     || bad "gate 1 against a hand-changed member (rc=$rc)" "$OUT"
+
+# --- depend=: apkg's remove refusal against the real gate 3 ------------
+# a module kernel (kabi k46.1.2), then LO and HI, HI's depend= naming LO
+MODS=${AMIX_K46_MODS:-}
+if [ -n "$MODS" ] && [ -f "$MODS/monsw" ] && [ -f "$MODS/z3660rtg" ]; then
+    LO=monsw; HI=z3660rtg; cp "$MODS/monsw" "$MODS/z3660rtg" "$WORK/"
+else
+    LO=mbase; HI=mtop
+    python3 "$SRC/tests/mkmod.py" "$WORK/mbase" name=mbase kabi=k46.1.2 \
+        cc=$PIN cpu=68040 class=boot match=always
+    python3 "$SRC/tests/mkmod.py" "$WORK/mtop" name=mtop kabi=k46.1.2 \
+        cc=$PIN cpu=68040 class=boot match=always depend=mbase
+fi
+mkkernel "$WORK/k4" k46.1.2
+mkdir -p "$WORK/st/1.1.3"
+printf 'KERNKD60: kernel-kd060a\nMODLO: %s-k46\nMODHI: %s-k46\n' $LO $HI > "$WORK/st/1.1.3/names.conf"
+mkds "$WORK/st/1.1.3/kernel/kernel-kd060a-1.1.3.pkg" KERNKD60 1.1.3 "$WORK/k4"
+for m in "$LO MODLO" "$HI MODHI"; do set -- $m
+    printf 'DIR /etc\nDIR /etc/conf\nDIR /etc/conf/mod.d\nCOPY /etc/conf/mod.d/%s %s\n' $1 "$WORK/$1" \
+        | python3 "$SRC/tests/mkds.py" "$WORK/st/1.1.3/kernel/$1-1.0.pkg" $2 1.0
+done
+mkcat 1.1.3; A update >/dev/null 2>&1
+OUT=$(A upgrade kernel-kd060a 2>&1 && A install $LO-k46 $HI-k46 2>&1); rc=$?
+[ $rc -eq 0 ] && ok "the real kbootset commits a module kernel with $LO and $HI ($HI depend=$LO)" \
+    || bad "module generation (rc=$rc)" "$OUT"
+"$KB" --image "$IMG" --offset 65536 status > "$WORK/st3" 2>&1
+cp "$T/var/sadm/install/contents" "$WORK/c3"
+OUT=$(A remove $LO-k46 2>&1); rc=$?
+[ $rc -eq 5 ] && [ "$OUT" = "apkg: $LO-k46: $HI ($HI-k46) depends on $LO; kbootset would refuse the next generation, nothing was removed (remove that package first)" ] \
+    && ok "apkg refuses to remove $LO-k46 (exit 5): $HI depends on it" \
+    || bad "remove refusal (rc=$rc)" "$OUT"
+"$KB" --image "$IMG" --offset 65536 status > "$WORK/st4" 2>&1
+cmp -s "$WORK/st3" "$WORK/st4" && cmp -s "$WORK/c3" "$T/var/sadm/install/contents" \
+    && [ -f "$T/etc/conf/mod.d/$LO" ] && [ -f "$T/var/apkg/kpkg/MODLO" ] && [ ! -f "$T/var/apkg/txn" ] \
+    && ok "... nothing changed: store, contents, object, record; no journal" \
+    || bad "the refused remove changed something" "$(diff "$WORK/st3" "$WORK/st4")"
+# what an older apkg left: the module and its record gone; the real gate 3
+mv "$T/etc/conf/mod.d/$LO" "$WORK/lo.saved"; mv "$T/var/apkg/kpkg/MODLO" "$WORK/lorec.saved"
+OUT=$("$WORK/bin/kbootset" -R "$T" --journal "$T/var/kbootset/journal" build 2>&1); rc=$?
+[ $rc -eq 4 ] && echo "$OUT" | grep -q "gate 3.*$HI depends on $LO" \
+    && ok "without $LO the real kbootset refuses at gate 3 (status 4): the case apkg refuses" \
+    || bad "gate 3 without $LO (rc=$rc)" "$OUT"
+mv "$WORK/lo.saved" "$T/etc/conf/mod.d/$LO"; mv "$WORK/lorec.saved" "$T/var/apkg/kpkg/MODLO"
+# a disable line takes the dependent out of the generation for both
+mkdir -p "$T/etc/conf/modreg.local.d"
+printf 'disable  # off\n' > "$T/etc/conf/modreg.local.d/$HI"
+OUT=$(A remove $LO-k46 2>&1); rc=$?
+[ $rc -eq 0 ] && ok "with $HI disabled, apkg removes $LO-k46 and the real kbootset commits" \
+    || bad "remove with the dependent disabled (rc=$rc)" "$OUT"
+rm -f "$T/etc/conf/modreg.local.d/$HI"
+OUT=$(A install $LO-k46 2>&1); rc=$?
+[ $rc -eq 0 ] && echo "$OUT" | grep -q "^apkg: generation .* committed" \
+    && ok "$LO-k46 installed again: built and committed (the way out of the trap)" \
+    || bad "install of $LO again (rc=$rc)" "$OUT"
+OUT=$(A remove $HI-k46 2>&1 && A remove $LO-k46 2>&1); rc=$?
+[ $rc -eq 0 ] && [ "$(echo "$OUT" | grep -c '^apkg: generation .* committed')" -eq 2 ] \
+    && ok "the dependent first, then the module: two removes, a generation each" \
+    || bad "dependent-first removes (rc=$rc)" "$OUT"
 
 echo
 echo "== kbootset consumer: $PASS passed, $FAIL failed =="

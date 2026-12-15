@@ -53,8 +53,8 @@ it); with no terminal and no flag they stay pending. See
 Exit codes: `0` ok · `1` usage/config · `2` network · `3` verify
 (md5/sha256/size/catalog, a malformed `APKG_FSTYPE`) · `4` pkgadd/pkgrm/zcat
 (or installf for `--conf-new`) failure · `5` dependency cycle, missing dependency or a floor the catalog cannot meet, a kernel-space
-pre-flight refusal, a UFS-only package on another filesystem, or the removal of an essential
-package · `6`
+pre-flight refusal, a UFS-only package on another filesystem, the removal of an essential
+package, or of a module package another installed module depends on · `6`
 kbootset could not run or failed (status 1/2; `apkg recover` retries) ·
 `7` kbootset refused (status 3/4; the committed generation is unchanged).
 See [apkg.1](apkg.1) for the full manual.
@@ -119,6 +119,19 @@ NOTES.md 2026-10-25 is the record of what was built and how it was tested.
   0644 root root`), which pkgadd makes and the contents database records
   (the install record's `file` lines stay plain files); anything else,
   including a `c` in a kernel or loader package, refuses with exit 3.
+- **A module another one needs stays** (apkg 0.3.18.4).  `remove` (and
+  `purge`) of a module package whose module another installed, not
+  disabled module names in `depend=` refuses with exit 5 before the
+  journal or `pkgrm`: `monsw-k30: z3660rtg (z3660rtg-k30) depends on
+  monsw; kbootset would refuse the next generation, nothing was removed
+  (remove that package first)`.  It reads what kbootset's gate 3 reads
+  (C3-5 §2): the objects in `/etc/conf/mod.d`, their `.moddata`
+  `depend=`, and `disable` in `modreg.d`/`modreg.local.d`; the 1.1
+  kbootset has no dry compose to ask.  `--force-remove-essential` does
+  not override it.  A system an older apkg left with the module gone
+  (every build refused at gate 3, the committed generation still boots)
+  gets out with `apkg install` of the module package again; after a
+  gate refusal apkg names such a module and the way out.
 - **Records.** `/var/apkg/kpkg/<pkginst>` after each pkgadd (C2-2 v4: the file is
   named by `pkginst=`, else the name, so a long name and its `.new` cannot collide
   on an s5 root's 14 characters; the full name is the `name` line), with one

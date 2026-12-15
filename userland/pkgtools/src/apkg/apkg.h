@@ -29,7 +29,7 @@
 
 #include <stdio.h>
 
-#define APKG_VERSION "0.3.18.3"
+#define APKG_VERSION "0.3.18.4"
 
 /*
  * Built-in defaults for every knob on the fetch path.  All seven are
@@ -595,6 +595,12 @@ extern void kspace_expand(const struct conf *cf, struct catalog *cat,
 /* after kbootset refused at a gate: name every installed module that does
  * not fit the installed kernel of its line, and what to do */
 extern void kspace_diagnose(const struct conf *cf);
+/* before a remove: the package's module objects (/etc/conf/mod.d) that
+ * another member of the generation still names in its depend= (kbootset
+ * gate 3, C3-5 §2): EX_DEPS with one line naming them, nothing changed;
+ * else EX_OK */
+extern int kspace_remove_depends(const struct conf *cf, const char *name,
+                                 const char *pkginst);
 /* One kernel package per line (C2-2 v5 §2.1).  Every kernel package of a
  * line installs /stand/<line>/unix, so a transaction that installs a
  * role=kernel package replaces the kernel package of the same line that

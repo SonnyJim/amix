@@ -1,6 +1,6 @@
 .\" apkg.1 - manual page for apkg, the Amix remote package client.
 .\" Copyright (c) 2026 Jussi Alanärä.  MIT license - see LICENSE.
-.TH APKG 1 "December 2026" "apkg 0.3.18.3" "Amix User Commands"
+.TH APKG 1 "December 2026" "apkg 0.3.18.4" "Amix User Commands"
 .SH NAME
 apkg \- remote package client for Amiga Unix (SVR4)
 .SH SYNOPSIS
@@ -261,6 +261,28 @@ it is removed with
 .B pkgrm
 of the instance owning its recorded files, its record is deleted, and
 the next generation is built and committed without it.
+A module package is refused, before anything is removed (exit 5), while
+another installed module that is not disabled names its module in
+.B depend=
+(the module object's
+.BR .moddata ,
+read from
+.BR /etc/conf/mod.d
+as kbootset reads it, and
+.B disable
+lines in
+.B /etc/conf/modreg.d
+and
+.BR modreg.local.d ):
+kbootset would refuse every later generation without it.  The line
+names each module that still needs it and its package ("monsw-k30:
+z3660rtg (z3660rtg-k30) depends on monsw; kbootset would refuse the
+next generation, nothing was removed (remove that package first)");
+remove that package first, then this one.
+.B \-\-force\-remove\-essential
+does not override it, and
+.B purge
+refuses the same way.
 An essential package is refused (see
 .BR "ESSENTIAL PACKAGES" ).
 For these two kinds, kernel space and an essential package under
@@ -751,9 +773,29 @@ the generation with it").
 .PP
 When kbootset refuses the build at a gate anyway (exit 7), apkg names
 every installed module that does not fit the installed kernel of its
-line and what to do (upgrade, or remove it), or says that every module
-fits and kbootset's own line names the gate.  The generation committed
-before stays in the boot store and still boots.
+line and what to do (upgrade, or remove it), and every installed module
+whose
+.B depend=
+names a module that is not in the generation ("the installed module
+z3660rtg (z3660rtg-k30) depends on monsw, which is not in the
+generation: install the package of monsw again, or 'apkg remove
+z3660rtg-k30'"), or says that every module fits and kbootset's own line
+names the gate.  The generation committed before stays in the boot store
+and still boots.
+.PP
+.B "A module removed under another one."
+apkg before 0.3.18.4 removed a module that another installed module
+depends on (monsw under z3660rtg); the remove ended with kbootset's gate
+3 refusal (exit 7), and every later build is refused the same way.  The
+committed generation still boots.  To get out, install the module
+package again
+.RB ( "apkg install monsw-k30" ,
+or
+.B monsw-k46
+on the 68040/68060 kernel): the generation is built and committed with
+it, as before the remove.  To be without both, remove the dependent
+package instead
+.RB ( "apkg remove z3660rtg-k30" ).
 .PP
 .B "One kernel package per line."
 Every kernel package of a line, a static
@@ -1535,7 +1577,10 @@ the catalog; a kernel-space pre-flight refusal (kabi, pin, line); a
 package refused for the filesystem it would land on (see
 .BR FILESYSTEM );
 the removal of an essential package refused (see
-.BR "ESSENTIAL PACKAGES" ).
+.BR "ESSENTIAL PACKAGES" ),
+or of a module package another installed module depends on (see
+.BR remove ).
+Nothing was changed.
 .TP
 .B 6
 kbootset could not run, failed (status 1) or rejected its arguments
