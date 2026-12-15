@@ -1,3 +1,10 @@
+## 2026-12-15 — APKGENG 1.12.13 and apkg 0.3.18.3: pkgrm keeps essential and kernel-space packages (pkgtools-rel c6d7bc78)
+
+- APKGENG 1.12.13: the engine's pkgrm refuses a package whose installed pkginfo says APKG_ESSENTIAL=yes and one with a kernel-space record /var/apkg/kpkg/<pkginst> (-R aware), with one line naming apkg, exit 1, nothing removed; new option -E removes it anyway. The stock /usr/sbin/pkgrm is untouched.
+- apkg 0.3.18.3: passes -E for --force-remove-essential and its own kernel-space removal, only to an engine that takes it (APKGENG 1.12.13 beside the default pkgrm, or a pkgrm set in apkg.conf); with an older or the stock engine it runs as before.
+- The catalog names apkg 0.3.18.3 as the engine's floor (apkgeng: apkg>=0.3.18.3; apkg no longer depends on apkgeng), so one `apkg upgrade` from 1.1.4 lays the engine, then apkg. apkg(1), pkgrm(1M) and the README say which command to type.
+- Packages: APKG-0.3.18.3 67ecd52b (md5 99f515c6), APKGENG-1.12.13 5b3295e1 (md5 8672be7a). Rows E12163g-E12166g on both kernels.
+
 ## 2026-12-09 — APKGENG 1.12.12 and apkg 0.3.18.2: installs survive a power cut (pkgtools-rel 8de94fd4)
 
 - APKGENG 1.12.12: what the engine writes is on the disk before it is committed (laid files, the contents file, /var/sadm/pkg copies, class-action-script files): fsync, and for files over 96 KB the last block rewritten synchronously, because on 1.1 fsync leaves the indirect block unwritten; every directory it makes or adds to is fsynced, and a run that made symlinks ends with sync() and a 2 s wait; sync() after removing its work directory.
