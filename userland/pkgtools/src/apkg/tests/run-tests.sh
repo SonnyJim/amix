@@ -996,8 +996,8 @@ run 1 "upgrade of not-installed package fails with exit 1" "$APKG" upgrade foo
 # ------------------------------------------------ remove
 : > "$SHIMLOG"
 OUT=$("$APKG" remove samepkg 2>&1); rc=$?
-if [ $rc -eq 0 ] && grep -q "pkgrm -n -a $ROOT/var/apkg/admin SAMEPKG" "$SHIMLOG"; then
-    ok "remove maps name to pkginst and runs pkgrm"
+if [ $rc -eq 0 ] && grep -qx "pkgrm -n -a $ROOT/var/apkg/admin SAMEPKG" "$SHIMLOG"; then
+    ok "remove maps name to pkginst and runs pkgrm (no -E for an ordinary package)"
 else
     bad "remove broken (rc=$rc)" "$OUT $(cat $SHIMLOG)"
 fi
@@ -2983,7 +2983,7 @@ run 4 "a failed kernel-space pkgadd exits 4" "$APKG" -c "$WORK/conf-kfail" insta
 "$APKG" -c "$KCONF" install z3660scsi-k46 >/dev/null 2>&1
 kreset
 run 0 "remove a kernel-space package" "$APKG" -c "$KCONF" remove z3660scsi-k46
-grep -q "^pkgrm -n -a $ROOT/var/apkg/admin Z3660SCS$" "$SHIMLOG" && [ ! -f "$REC/z3660scsi-k46" ] \
+grep -q "^pkgrm -n -E -a $ROOT/var/apkg/admin Z3660SCS$" "$SHIMLOG" && [ ! -f "$REC/z3660scsi-k46" ] \
     && ok "remove runs pkgrm on the owning pkginst and deletes the record" \
     || bad "kernel-space remove" "$(cat "$SHIMLOG"; ls "$REC")"
 [ "$(grep -c . "$KLOG")" -eq 2 ] && ok "the remove triggered build + commit" \
@@ -3169,7 +3169,7 @@ cmp -s "$WORK/zrec.want" "$WORK/zrec.got" \
     || bad "module+node trigger" "$(cat "$KLOG")"
 kreset
 run 0 "remove -R of the module package" "$APKG" -c "$KCONF" -R "$KD" remove z3660eth-k46
-grep -qx "pkgrm -R $KD -n -a $ROOT/var/apkg/admin zeth46" "$SHIMLOG" && \
+grep -qx "pkgrm -R $KD -n -E -a $ROOT/var/apkg/admin zeth46" "$SHIMLOG" && \
 ! grep -q "^/dev/zen0 " "$KDC" && [ ! -f "$ROOT$KD/var/apkg/kpkg/zeth46" ] \
     && ok "pkgrm zeth46 takes the node out of the contents DB; the record is gone" \
     || bad "module remove with a device entry" "$(cat "$SHIMLOG" "$KDC"; ls "$ROOT$KD/var/apkg/kpkg")"
@@ -3342,7 +3342,7 @@ kreset
 run 0 "-n install kernel-k46-m over kernel-k46-z" "$APKG" -c "$K4" -n install kernel-k46-m
 echo "$OUT" | grep -qx "kernel-k46-m replaces kernel-k46-z (KERN46Z): one kernel package per line" \
     && ok "the dry run prints the C2-2 v5 §2.1 plan line" || bad "dry-run plan line" "$OUT"
-RMN=$(echo "$OUT" | grep -n "would run: $WORK/bin/kpkgrm-shim -n -a $ROOT/var/apkg/admin KERN46Z$" | cut -d: -f1)
+RMN=$(echo "$OUT" | grep -n "would run: $WORK/bin/kpkgrm-shim -n -E -a $ROOT/var/apkg/admin KERN46Z$" | cut -d: -f1)
 ADN=$(echo "$OUT" | grep -n "would run: $WORK/bin/kpkgadd-shim -n -S -a $ROOT/var/apkg/admin -d $KR4/pkgs/kernel/kernel-k46-m-1.0.pkg KERN46M$" | cut -d: -f1)
 [ -n "$RMN" ] && [ -n "$ADN" ] && [ "$RMN" -lt "$ADN" ] \
     && echo "$OUT" | grep -q "would remove the record $REC/KERN46Z" \
@@ -3357,7 +3357,7 @@ kreset
 run 0 "install kernel-k46-m replaces the static kernel-k46-z" "$APKG" -c "$K4" install kernel-k46-m
 echo "$OUT" | grep -qx "kernel-k46-m replaces kernel-k46-z (KERN46Z): one kernel package per line" \
     && ok "step 1: the plan line" || bad "plan line" "$OUT"
-[ "$(sed -n 1p "$SHIMLOG")" = "pkgrm -n -a $ROOT/var/apkg/admin KERN46Z" ] && \
+[ "$(sed -n 1p "$SHIMLOG")" = "pkgrm -n -E -a $ROOT/var/apkg/admin KERN46Z" ] && \
 [ "$(sed -n 2p "$SHIMLOG")" = "pkgadd -n -S -a $ROOT/var/apkg/admin -d $KR4/pkgs/kernel/kernel-k46-m-1.0.pkg KERN46M" ] && \
 [ "$(grep -c . "$SHIMLOG")" = 2 ] \
     && ok "steps 3-4: pkgrm KERN46Z first, then pkgadd KERN46M (plain admin: a new instance)" \
@@ -3396,7 +3396,7 @@ echo "$OUT" | grep -q "zeth46: built for kabi k46.1.0" && ok "-n refuses too" ||
 kreset
 run 0 "kernel-k46-n replaces kernel-k46-m; zeth46 (k46.1.0) fits k46.1.1" "$APKG" -c "$K4" install kernel-k46-n
 echo "$OUT" | grep -qx "kernel-k46-n replaces kernel-k46-m (KERN46M): one kernel package per line" \
-    && [ "$(sed -n 1p "$SHIMLOG")" = "pkgrm -n -a $ROOT/var/apkg/admin KERN46M" ] \
+    && [ "$(sed -n 1p "$SHIMLOG")" = "pkgrm -n -E -a $ROOT/var/apkg/admin KERN46M" ] \
     && grep -q "^pkgadd .* KERN46N$" "$SHIMLOG" && [ -f "$REC/KERN46N" ] && [ ! -f "$REC/KERN46M" ] \
     && [ -f "$REC/ZETH46" ] && ! grep -q ZETH46 "$SHIMLOG" \
     && ok "a fitting module record passes pre-flight and stays untouched" \

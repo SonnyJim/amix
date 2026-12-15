@@ -81,8 +81,8 @@ char **apkg_argv = NULL;       /* main()'s argv, for the re-exec */
 /* the value of parameter key (e.g. "VERSION") in the installed pkginfo,
  * CR/LF and one level of quotes stripped, "" when the line is absent:
  * 0 = not installed (no pkginfo), 1 = installed */
-static int installed_param(const struct conf *cf, const char *pkginst,
-                           const char *key, char *val, unsigned vallen)
+static int param_in(const char *sadmpkg, const char *pkginst,
+                    const char *key, char *val, unsigned vallen)
 {
     char *path;
     FILE *fp;
@@ -92,7 +92,7 @@ static int installed_param(const struct conf *cf, const char *pkginst,
     unsigned len;
 
     val[0] = '\0';
-    path = cat3(cf->sadmpkg, "/", pkginst);
+    path = cat3(sadmpkg, "/", pkginst);
     {
         char *p2;
 
@@ -127,6 +127,12 @@ static int installed_param(const struct conf *cf, const char *pkginst,
     }
     fclose(fp);
     return 1;
+}
+
+static int installed_param(const struct conf *cf, const char *pkginst,
+                           const char *key, char *val, unsigned vallen)
+{
+    return param_in(cf->sadmpkg, pkginst, key, val, vallen);
 }
 
 int installed_version(const struct conf *cf, const char *pkginst,
@@ -332,11 +338,37 @@ static int run_pkgadd(const struct conf *cf, const char *pkgadd,
     return rc;
 }
 
-/* {pkgrm, ["-R" target,] "-n", "-a", admin, pkginst, NULL} */
-static int run_pkgrm(const struct conf *cf, const char *pkgrm,
-                     const char *pkginst)
+/* Does this pkgrm take -E (APKGENG 1.12.13 and later: it keeps an
+ * essential package and one with a kernel-space record without it)?
+ * The stock one: no.  The default engine: when the APKGENG installed
+ * beside it (the root's, not a -R target's) is ENG_GUARD_VERSION or
+ * newer; an older one has no guards and no -E.  Another pkgrm set in
+ * apkg.conf: yes. */
+static int pkgrm_takes_override(const struct conf *cf, const char *pkgrm)
 {
-    char *argv[9];
+    char *sadm;
+    char ver[128];
+    int k;
+
+    k = conf_pkgrm_kind(cf, pkgrm);
+    if (k == 2)
+        return 0;
+    if (k == 0)
+        return 1;
+    sadm = cat2(cf->root, "/var/sadm/pkg");
+    k = param_in(sadm, "APKGENG", "VERSION", ver, sizeof(ver));
+    free(sadm);
+    return k && ver[0] != '\0' && apkg_vercmp(ver, ENG_GUARD_VERSION) >= 0;
+}
+
+/* {pkgrm, ["-R" target,] "-n", ["-E",] "-a", admin, pkginst, NULL};
+ * override: the package is one the engine's guards keep and apkg removes
+ * it on purpose (kernel space, or --force-remove-essential): -E, when
+ * the engine takes it */
+static int run_pkgrm(const struct conf *cf, const char *pkgrm,
+                     const char *pkginst, int override)
+{
+    char *argv[10];
     char *admin;
     int a;
     int rc;
@@ -351,6 +383,8 @@ static int run_pkgrm(const struct conf *cf, const char *pkgrm,
         argv[a++] = cf->target;
     }
     argv[a++] = (char *)"-n";
+    if (override && pkgrm_takes_override(cf, pkgrm))
+        argv[a++] = (char *)"-E";
     argv[a++] = (char *)"-a";
     argv[a++] = admin;
     argv[a++] = (char *)pkginst;
@@ -841,16 +875,18 @@ static int txn_finish(const struct conf *cf, struct txn *t, int failed)
 }
 
 /* pkgrm one package and, for kernel space (key != NULL), delete its
- * record.  An instance that is already gone only loses its record. */
+ * record.  An instance that is already gone only loses its record.
+ * override: see run_pkgrm (kernel space always). */
 static int remove_one(const struct conf *cf, const char *pkgrm,
-                      const char *name, const char *pkginst, const char *key)
+                      const char *name, const char *pkginst, const char *key,
+                      int override)
 {
     char iver[128];
 
     if (!installed_version(cf, pkginst, iver, sizeof(iver))) {
         warnx2("%s: the record names %s, which is not installed; "
                "removing the record", name, pkginst);
-    } else if (run_pkgrm(cf, pkgrm, pkginst) != 0) {
+    } else if (run_pkgrm(cf, pkgrm, pkginst, override || key != NULL) != 0) {
         warnx2("pkgrm failed for %s", pkginst);
         return EX_PKGCMD;
     }
@@ -1070,7 +1106,8 @@ static int commit_txn(const struct conf *cf, const struct source *src,
     rc = EX_OK;
     for (i = 0; i < nrep; i++) {
         p = &t.p[i];
-        if (remove_one(cf, pkgrm, p->name, p->pkginst, p->reckey) != EX_OK) {
+        if (remove_one(cf, pkgrm, p->name, p->pkginst, p->reckey, 1) !=
+            EX_OK) {
             warnx2("%s was not replaced; nothing was installed", p->name);
             rc = EX_PKGCMD;
             break;
@@ -1951,6 +1988,7 @@ int cmd_remove(const struct conf *cf, struct catalog *cat,
     char key[256];
     char *pkgrm;
     int kspace;
+    int forced;
     int rc;
 
     /* a kernel-space package is known by its record -- the file named by
@@ -1977,6 +2015,7 @@ int cmd_remove(const struct conf *cf, struct catalog *cat,
         warnx2("%s (pkginst %s) is not installed", name, pkginst);
         return EX_USAGE;
     }
+    forced = 0;
     if (pkg_essential(cf, pkginst, ess, sizeof(ess))) {
         if (!opt_force_essential) {
             warnx2("%s (pkginst %s) is essential (%s=%s): the system may "
@@ -1988,6 +2027,7 @@ int cmd_remove(const struct conf *cf, struct catalog *cat,
         warnx2("%s (pkginst %s) is essential (%s=%s); removing it "
                "(--force-remove-essential)", name, pkginst,
                APKG_ESSENTIAL_PARAM, ess);
+        forced = 1;
     }
     if (txn_refuse_if_pending(cf) != 0)
         return EX_USAGE;
@@ -2011,7 +2051,7 @@ int cmd_remove(const struct conf *cf, struct catalog *cat,
         return EX_USAGE;
     }
 
-    rc = remove_one(cf, pkgrm, name, pkginst, kspace ? key : NULL);
+    rc = remove_one(cf, pkgrm, name, pkginst, kspace ? key : NULL, forced);
     if (rc == EX_OK) {
         t.p[0].done = 1;
         (void)txn_save(cf, &t);
@@ -2170,7 +2210,8 @@ int cmd_recover(const struct conf *cf)
         rmstep = is_rmstep(&t, p);
         if (rmstep) {
             if (installed_version(cf, p->pkginst, iver, sizeof(iver)) &&
-                run_pkgrm(cf, rmeng, p->pkginst) != 0) {
+                run_pkgrm(cf, rmeng, p->pkginst,
+                          p->kspace || opt_force_essential) != 0) {
                 warnx2("pkgrm failed for %s", p->pkginst);
                 rc = EX_PKGCMD;
                 break;
