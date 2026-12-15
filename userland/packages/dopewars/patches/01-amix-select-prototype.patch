@@ -1,0 +1,20 @@
+# Purpose: Expose the select() API and its fd_set/timeval argument types.
+# Rationale: The AMIX networking build requires these declarations.
+# Review: Check the target headers for an existing select() prototype.
+
+diff --git a/dopeos.h b/dopeos.h
+--- a/dopeos.h
++++ b/dopeos.h
+@@ -127,9 +127,12 @@
+ 
+ #if NETWORKING
+ #include <sys/socket.h>
++#include <sys/select.h>
++#include <sys/time.h>
+ #include <netinet/in.h>
+ #include <arpa/inet.h>
+ #include <netdb.h>
++extern int select(int, fd_set *, fd_set *, fd_set *, struct timeval *);
+ #endif /* NETWORKING */
+ 
+ #include <sys/types.h>
