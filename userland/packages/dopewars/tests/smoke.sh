@@ -1,4 +1,12 @@
 #!/bin/sh
+#
+# smoke.sh -- dopewars acceptance, ON THE BOX, with the package installed.
+#
+#     sh tests/smoke.sh
+#
+# Version, help, a bad option, and a server started on a spare port that
+# writes its PID file and stops on SIGTERM.  Result lines start with "RES ";
+# the last is "RES smoke PASS" or "RES smoke FAIL <n>".
 
 DOPEWARS=${DOPEWARS:-/opt/amix/bin/dopewars}
 SMOKE_PORT=${SMOKE_PORT:-17902}
@@ -13,11 +21,11 @@ FAILURES=0
 SERVER_JOB=
 
 pass() {
-    echo "PASS: $1"
+    echo "RES ok   $1"
 }
 
 fail() {
-    echo "FAIL: $1"
+    echo "RES FAIL $1"
     FAILURES=`expr "$FAILURES" + 1`
 }
 
@@ -49,14 +57,16 @@ cleanup() {
 }
 
 if [ ! -x "$DOPEWARS" ]; then
-    echo "Cannot execute dopewars binary: $DOPEWARS"
+    echo "RES FAIL cannot execute $DOPEWARS"
+    echo "RES smoke FAIL 1"
     exit 1
 fi
 
 if mkdir "$TMP"; then
     :
 else
-    echo "Cannot create temporary directory: $TMP"
+    echo "RES FAIL cannot create $TMP"
+    echo "RES smoke FAIL 1"
     exit 1
 fi
 
@@ -171,9 +181,8 @@ esac
 
 echo
 if [ "$FAILURES" -eq 0 ]; then
-    echo "All smoke tests passed."
-    exit 0
+    echo "RES smoke PASS"
+else
+    echo "RES smoke FAIL $FAILURES"
 fi
-
-echo "$FAILURES smoke test(s) failed."
-exit 1
+exit "$FAILURES"
