@@ -6,7 +6,10 @@
 
 --- a/util/mkbuildinf.pl
 +++ b/util/mkbuildinf.pl
-@@ -12,0 +13,8 @@
+@@ -12,6 +12,14 @@
+ my $platform = pop @ARGV;
+ my $cflags = join(' ', @ARGV);
+ $cflags =~ s(\\)(\\\\)g;
 +
 +# Do not record transient AMIX build-container paths or flags.
 +$cflags =~ s/(^|\s)-ffile-prefix-map=\S+/$1/g;
@@ -15,3 +18,6 @@
 +$cflags =~ s/\s+/ /g;
 +$cflags =~ s/^\s+|\s+$//g;
 +
+ $cflags = "compiler: $cflags";
+ 
+ # Use the value of the envvar SOURCE_DATE_EPOCH, even if it's
