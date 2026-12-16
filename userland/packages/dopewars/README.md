@@ -20,7 +20,7 @@ The AMIX package includes several compatibility changes:
 - Enables networking using the AMIX socket interface.
 - Adds missing AMIX socket and `select()` function declarations.
 - Replaces Unix-side uses of the non-standard `index()` function with `strchr()`.
-- Stores high scores in `/opt/amix/share/dopewars.sco` by default.
+- Stores high scores in `/var/opt/amix/dopewars.sco` by default.
 
 The high-score location can still be overridden through the game configuration.
 
@@ -69,6 +69,15 @@ sh tests/smoke.sh
 The smoke test checks the installed package; it does not replace interactive gameplay or networking tests.
 
 ## Files
+
+The high-score file `/var/opt/amix/dopewars.sco` is made empty by the
+package's `postinstall` when there is none. It is not a package object:
+an upgrade or a reinstall keeps the scores, and `pkgchk` does not report
+them as changes. `apkg remove dopewars` leaves it; remove it by hand if you
+want the scores gone. It is mode 0666, so every player's game can record a
+score, and any user can also edit it.
+
+In the recipe:
 
 - `patches/` — AMIX compatibility and behaviour patches.
 - `tests/smoke.sh` — installed-package smoke test.

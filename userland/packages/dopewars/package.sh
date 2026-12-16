@@ -20,3 +20,4 @@ PREFIX=/opt/amix
 DEPENDS=""
 BUILD_DEPENDS="ncurses"
 PATCH_STRIP=1
+INSTALL_SCRIPTS="postinstall"   # makes the high-score file under /var

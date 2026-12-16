@@ -6,7 +6,7 @@ configure_args() {
 
 pre_configure() {
     NC=$(dep_tree ncurses)
-    export CPPFLAGS="-I$NC/dest$PREFIX/include/ncurses -I$NC/dest$PREFIX/include -DDATADIR=\\\"$PREFIX/share\\\""
+    export CPPFLAGS="-I$NC/dest$PREFIX/include/ncurses -I$NC/dest$PREFIX/include -DDATADIR=\\\"/var/opt/amix\\\""
     export LDFLAGS="-L$NC/dest$PREFIX/lib"
     export LIBS="-lsocket -lnsl"
     export ac_cv_sizeof_long_long=8
@@ -15,22 +15,13 @@ pre_configure() {
 
 stage() {
     install -d "$DEST$PREFIX/bin" \
-        "$DEST$PREFIX/share" \
         "$DEST$PREFIX/doc/dopewars" \
         "$DEST$PREFIX/man/man6"
 
     install -m 0755 dopewars "$DEST$PREFIX/bin/dopewars"
 
-    scorefile="$DEST$PREFIX/share/dopewars.sco"
-    : > "$scorefile"
-
-    i=0
-    while [ "$i" -lt 36 ]; do
-        printf '\000\0000\000\000' >> "$scorefile"
-        i=$((i + 1))
-    done
-
-    chmod 0666 "$scorefile"
+    # The high-score file, /var/opt/amix/dopewars.sco, is made by
+    # postinstall, not shipped: it is the players' data.
 
     for f in README COPYING LICENCE AUTHORS NEWS TODO example-cfg; do
         [ ! -f "$f" ] || install -m 0644 "$f" \
