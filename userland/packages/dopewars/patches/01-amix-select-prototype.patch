@@ -1,6 +1,7 @@
-# Purpose: Expose the select() API and its fd_set/timeval argument types.
-# Rationale: The AMIX networking build requires these declarations.
-# Review: Check the target headers for an existing select() prototype.
+# Purpose: Declare select() and include the headers for its fd_set and
+# timeval argument types.
+# Rationale: AMIX's <sys/select.h> defines fd_set but declares no select(),
+# and GCC 14 rejects the implicit declaration.
 
 diff --git a/dopeos.h b/dopeos.h
 --- a/dopeos.h

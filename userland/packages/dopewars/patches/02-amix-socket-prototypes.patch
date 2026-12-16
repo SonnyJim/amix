@@ -1,9 +1,8 @@
 # Purpose: Add AMIX compatibility declarations for POSIX file and
 # socket interfaces used by dopewars.
-# Rationale: The legacy portability checks may leave interfaces
-# undeclared, which GCC 14 rejects under the AMIX build rules.
-# Review: Verify ssize_t and all socket prototype types against the
-# actual AMIX headers and ABI before retaining these declarations.
+# Rationale: AMIX's <sys/socket.h> defines only types and declares none of
+# the BSD socket calls, and <sys/types.h> has no ssize_t; GCC 14 rejects
+# the implicit declarations.  The lengths are int, as in AMIX libsocket.
 # Dependency: Apply after 01-amix-select-prototype.patch.
 
 diff --git a/dopeos.h b/dopeos.h
