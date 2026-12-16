@@ -2,8 +2,7 @@
 
 NcFTP installs an interactive FTP client and companion command-line transfer,
 batch and bookmark utilities under `/opt/amix`. It adds these tools to the
-AMIX userland without replacing stock system utilities. Maintainer: AMIX
-userland package maintainers.
+AMIX userland without replacing stock system utilities.
 
 ## Version and source
 
@@ -89,6 +88,11 @@ The generated utilities contain 68881-compatible floating-point
 instructions. An 68881/68882 FPU, an 040/060 FPU, or suitable FPU
 emulation is required.
 
+Root's home directory on Amix is `/`, and NcFTP keeps no `~/.ncftp`
+there. As root, bookmarks, preferences, history and the `ncftpbatch`
+spool are not kept, and `ncftpbatch -l` says `/spool: No such file or
+directory`. Use them from a normal user account.
+
 `ncftpbookmarks` is a full-screen utility and requires a usable terminal.
 Upstream does not provide a manual page for it, so this package supplies
 `ncftpbookmarks(1)`.
@@ -110,7 +114,9 @@ using GCC 14. All package build and packaging gates passed.
 `python3 -I build/pkg/pkgmeta check userland/packages/ncftp` passed,
 and `make -C build test` passed all test suites.
 
-The installed package passed `tests/smoke.sh` on AMIX. An interrupted
+The installed package passed `tests/smoke.sh` on AMIX. Given a login
+for the box's own FTP server in `NCFTP_SMOKE_USER` and `NCFTP_SMOKE_PASS`,
+the smoke test also sends a file to `127.0.0.1` and back. An interrupted
 820,524,785-byte FTP download from `ftp.gnu.org` was also resumed
 successfully: NcFTP recognised the remote size, offered resumption and
 displayed a transfer ETA.
