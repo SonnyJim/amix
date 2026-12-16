@@ -1,6 +1,6 @@
 # build.sh -- Wget 1.25.0 configure hooks.
 
-AMIX_LL_PRINTF_REVIEWED="HSTS 64-bit output uses COMPAT fprintf/vfprintf and gnulib rpl_vsnprintf; HSTS input uses gnulib rpl_strtoll. HSTS 64-bit fields do not use native vsprintf."
+AMIX_LL_PRINTF_REVIEWED="HSTS 64-bit output uses COMPAT fprintf/vfprintf and gnulib rpl_vsnprintf; HSTS input uses gnulib rpl_strtoll. HSTS 64-bit fields do not use native vsprintf. The static libcrypto's %lld and %ju conversions use BIO_printf/BIO_vprintf and its internal _dopr formatter."
 
 MAKE_CFLAGS="-include config.h -include $AMIX_GCC14_DECLS"
 
@@ -80,6 +80,12 @@ stage() {
     cp src/wget "$b/wget" || exit 1
     cp doc/sample.wgetrc "$e/wgetrc" || exit 1
     cp COPYING NEWS README "$d/" || exit 1
+
+    # OpenSSL is linked in: its licence, and the notices of the BSD code
+    # in libcrypto.a (NetBSD __muldi3, the m68k AES routines).
+    o="$(dep_tree openssl)/dest$PREFIX/doc/openssl"
+    cp "$o/LICENSE" "$d/LICENSE.openssl" || exit 1
+    cp "$o/NOTICE.aes" "$o/NOTICE.muldi3" "$d/" || exit 1
 
     chmod 0755 "$b/wget" || exit 1
     chmod 0644 "$e/wgetrc" "$d"/* || exit 1

@@ -9,7 +9,9 @@ Amiga UNIX, with OpenSSL statically linked.
 - Upstream: GNU Wget 1.25.0
 - Source: https://ftp.gnu.org/pub/gnu/wget/wget-1.25.0.tar.gz
 - SHA256: `766e48423e79359ea31e41db9e5c289675947a7fcf2efdcedb726ac9d0da3784`
-- Licence: GPL-3.0-or-later
+- Licence: GPL-3.0-or-later; the OpenSSL linked in is Apache-2.0, with
+  BSD-2-Clause code in libcrypto (`doc/wget/LICENSE.openssl`,
+  `NOTICE.aes`, `NOTICE.muldi3`)
 
 ## Build configuration
 
@@ -32,7 +34,7 @@ installed. The executable's dynamic dependencies are the AMIX
 `libsocket.so`, `libnsl.so` and system libc.
 
 The package uses AMIX compatibility implementations for `fnmatch`,
-`isblank` and `printf`.
+`isblank`, `nanosleep` (called by OpenSSL 3.5's libcrypto) and `printf`.
 The HSTS database reader uses Wget's configured gnulib `rpl_strtoll`
 implementation for checked 64-bit conversion.
 

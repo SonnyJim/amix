@@ -23,5 +23,8 @@ f none /opt/amix/man/whatis.d/wget 0644 root bin
 d none /opt/amix/doc 0755 root sys
 d none /opt/amix/doc/wget 0755 root sys
 f none /opt/amix/doc/wget/COPYING 0644 root bin
+f none /opt/amix/doc/wget/LICENSE.openssl 0644 root bin
+f none /opt/amix/doc/wget/NOTICE.aes 0644 root bin
+f none /opt/amix/doc/wget/NOTICE.muldi3 0644 root bin
 f none /opt/amix/doc/wget/NEWS 0644 root bin
 f none /opt/amix/doc/wget/README 0644 root bin
