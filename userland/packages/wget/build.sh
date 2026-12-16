@@ -36,8 +36,9 @@ pre_configure() {
         exit 1
     }
 
+    # In place of pkg-config.  configure defines HAVE_LIBSSL in config.h
+    # itself; its CFLAGS do not reach make's compile lines, CPPFLAGS do.
     export OPENSSL_CFLAGS="-I$OPENSSL_PREFIX/include"
-    EXTRA_CFLAGS="$EXTRA_CFLAGS $OPENSSL_CFLAGS -DHAVE_LIBSSL"
     export OPENSSL_LIBS="-L$OPENSSL_PREFIX/lib -lssl -lcrypto -lsocket -lnsl"
 
     # Make OpenSSL headers available to every compilation.
