@@ -2,7 +2,7 @@
 
 OpenSSL provides cryptographic libraries, TLS functionality and a command-line utility. This package adds a GCC 14-compatible, static-only OpenSSL 3.5.10 installation under `/opt/amix`: the `openssl` command, `libcrypto.a` and `libssl.a` with their headers, the configuration file `/opt/amix/ssl/openssl.cnf` and manual pages.
 
-The port to AMIX is SonnyJim's: the recipe, its patches, the build hooks and the gate reviews were contributed as OpenSSL 1.1.1w. This package moves that port to the 3.5 line and adds two m68k assembly files from NetBSD; what changed and why is listed below.
+The port to AMIX is SonnyJim's: the recipe, its patches, the build hooks and the gate reviews were contributed as OpenSSL 1.1.1w. This package moves that port to the 3.5 line, adds two m68k assembly files from NetBSD and two of ours; what changed and why is listed below.
 
 Maintainer: AMIX package maintainers.
 
@@ -11,7 +11,7 @@ Maintainer: AMIX package maintainers.
 - **Upstream:** OpenSSL 3.5.10, of the 3.5 long-term support line (supported to 2030-04-08).
 - **Source:** [Official OpenSSL GitHub release archive](https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz), with our copy in amix-distfiles as the fallback.
 - **SHA256:** `809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03`
-- **Licence:** Apache-2.0 (OpenSSL); BSD-2-Clause (the two NetBSD files, below).
+- **Licence:** Apache-2.0 (OpenSSL, and our m68k files); BSD-2-Clause (the two NetBSD files, below).
 
 OpenSSL 1.1.1, the contributed version, reached the end of its public support in September 2023; its later fixes are in paid releases only.
 
@@ -38,6 +38,9 @@ OpenSSL 1.1.1, the contributed version, reached the end of its public support in
 | Manual pages for every command and for `openssl.cnf` | The project ships a page per command and configuration file. |
 | `SET=extra`, `CATEGORY=library`, no `SOURCE_EPOCH` | Not every machine needs it; it is first a library; a new package gets its epoch when it is published. |
 | `tests/smoke.sh` | The on-box acceptance test. |
+| Our `bn-m68k.S`: the bignum word routines `bn_mul_add_words`, `bn_mul_words`, `bn_sqr_words`, `bn_add_words` and `bn_sub_words` (patch 09; 3.5.10-2) | RSA and the other bignum work spend most of their time there; written for the 68020-68060 on 16x16->32 `mulu.w`, it signs with RSA-2048 1.5 times as fast on the real 68060 (below). |
+| Our `poly1305-m68k.S`, written by `files/gen-poly.py`: `poly1305_blocks` (patch 10; 3.5.10-2) | The C code makes 16 calls to `__muldi3` a block for its 64-bit products; the assembly makes none, so ChaCha20-Poly1305 is 1.75 times as fast on the real 68060, and it takes no branch on secret values (below). |
+| `ossl_fnv1a_hash` in two 32-bit halves (patch 11; 3.5.10-2) | OpenSSL 3.5's hash tables (names, properties) hash every key byte with a 64-bit multiply, a `__muldi3` call on the 68060; the same values from 32-bit products. |
 
 ## Patches
 
@@ -51,6 +54,9 @@ Patches are applied in numeric order; 01, 04 and 06 of the contributed series ar
 | `06-amix-m68k-asm.patch` | Builds NetBSD's `aes-m68k.S` in place of `aes_core.c` and adds NetBSD's `muldi3.S` to `libcrypto`. |
 | `07-amix-numeric-host.patch` | Resolves a numeric IPv4 host with `inet_addr()`; the stock `gethostbyname()` does not. |
 | `08-amix-nbio-fcntl.patch` | Includes `<fcntl.h>` in `bio_sock.c`, so `BIO_socket_nbio()` takes the POSIX `fcntl()` path. |
+| `09-amix-bn-m68k.patch` | Builds our `bn-m68k.S` into `libcrypto` and leaves the five C word routines it replaces out of `bn_asm.c`. |
+| `10-amix-poly1305-m68k.patch` | Builds our `poly1305-m68k.S` into `libcrypto` and leaves the 32-bit C `poly1305_blocks` out of `poly1305.c`. |
+| `11-amix-fnv1a-halves.patch` | Computes `ossl_fnv1a_hash` (FNV-1a, 64 bits) in two 32-bit halves: the same values, without a 64-bit multiply. |
 
 ## Build notes
 
@@ -60,7 +66,7 @@ The build uses the AMIX GCC 14 toolchain and the following configuration:
 
 - `amix-m68k`: the `gcc` target with `bn_ops` `THIRTY_TWO_BIT` (`files/99-amix.conf`).
 - `no-shared`: builds static libraries only.
-- `no-asm`: none of OpenSSL's own assembly (it has none for m68k); the two NetBSD files come in through patch 06.
+- `no-asm`: none of OpenSSL's own assembly (it has none for m68k); the two NetBSD files come in through patch 06, ours through patches 09 and 10.
 - `no-threads`: disables OpenSSL's threading support.
 - `no-dso`: disables dynamic shared-object loading.
 - `no-engine`: disables engine support.
@@ -81,13 +87,22 @@ Both are unchanged. `files/asm.h` is a stand-in for the three macros of NetBSD's
 
 Their notices go into the package as `/opt/amix/doc/openssl/NOTICE.aes` and `NOTICE.muldi3`, as their second condition asks of a binary distribution.
 
+### Our m68k files
+
+| File (`files/`) | What |
+|---|---|
+| `bn-m68k.S` | `bn_mul_add_words`, `bn_mul_words`, `bn_sqr_words`, `bn_add_words`, `bn_sub_words` for 32-bit words: each 32x32 product from four 16x16->32 `mulu.w`, carries through `addx`/`subx` |
+| `gen-poly.py` | Writes `poly1305-m68k.S` at build time (`build.sh`): `poly1305_blocks` with OpenSSL's 32-bit state (`h[5]`, `r[4]`, base 2^32), every 32x32 product in 16-bit columns of `mulu.w`, and four 32-bit `mulu.l` for the small `h4` terms |
+
+Written for this package (Apache-2.0, as OpenSSL; `NOTICE.m68k` in the package names them). They use no 64-bit `mulu.l`/`divu.l`, so the same code runs on the 68020, 68030, 68040 and 68060. Each was checked on the host under qemu (68020, 68030, 68040, 68060) against Python's integers, and on the boxes by OpenSSL's own `bntest`, `poly1305_internal_test` and `evp_test` files; `post_build` checks that `libcrypto.a` defines each routine once. In `bin/openssl`, `bn-m68k.o` is 352 bytes of code and `poly1305-m68k.o` 1,132, 32 bytes less than the C `poly1305_blocks` it replaces.
+
 ### Per-object flags
 
 `build.sh` appends them to the generated `Makefile`, the way the dropbear recipe does:
 
 - `-fno-jump-tables` for `ssl/bio_ssl.c` and `crypto/x509/v3_timespec.c`, whose switch tables the 68060 gate cannot size, and for `apps/s_client.c`, where it decodes across the end of one;
 - `-DOPENSSL_SMALL_FOOTPRINT` for `crypto/bn/*` and `crypto/sha/sha512.c`;
-- the CPU flags alone for the two NetBSD objects (no `-include` of the C declarations header).
+- the CPU flags alone for the four assembly objects (no `-include` of the C declarations header).
 
 ### AMIX compatibility
 
@@ -108,6 +123,21 @@ This has been reviewed and documented in `AMIX_LL_PRINTF_REVIEWED` in `build.sh`
 ## Randomness
 
 OpenSSL seeds its random generator from the operating system: `/dev/urandom` (then `/dev/random`), which the `random` kernel module provides (it is in the universal install profiles). It reads no EGD socket, so `prngd` is not used. Without the device it fails closed: key generation, `openssl rand` and TLS handshakes stop with an error; it never runs unseeded. `tests/smoke.sh` checks it.
+
+## Constant time
+
+Whether the time or the memory addresses of our assembly depend on secret operand values (not on lengths), against the C it replaces in this build (`bn_asm.c` with `THIRTY_TWO_BIT` and no `BN_LLONG`, compiled `-m68020-60 -O2`; the 32-bit `poly1305_blocks` of `poly1305.c`):
+
+| Code | Branches | Memory addresses | Instructions on secret values |
+|---|---|---|---|
+| `bn-m68k.S` | the loop count only (the length) | the next word of each array, in order | `mulu.w`, `add`/`addx`, `sub`/`subx`, `swap`, `move`, `clr.w` |
+| `bn_asm.c`, as compiled (3.5.10-1) | the loop count only; carries by `scs`/`shi` (set, no branch) | the same | `mulu.w`, `add`/`sub`, `lsr.l`/`lsl.l` by a register that always holds 16, `scs`/`shi`, `extb` |
+| `poly1305-m68k.S` | the block count only | fixed stack-frame offsets | `mulu.w`, 32-bit `mulu.l` (`h4` times `r0`/`s1`..`s3`), `add`/`addx`, `lsr.l #2`, `ror.w #8`, `swap`, `and` |
+| `poly1305.c`, as compiled (3.5.10-1) | the block count, and one `bcc` on a carry inside each of its 16 `__muldi3` calls a block (NetBSD's `muldi3.S`): on secret values | fixed offsets | `mulu.w`, `muls.l` in `__muldi3`, `add`/`addx` |
+
+No division and no shift or rotate by a register count is used on secret values by either assembly file. On the 68060, `mulu.w` and the 32-bit `mulu.l`, the multiply forms used, are timed on the A4000T below; Motorola's timing tables for the 68020/68030 and the 68040 give a single time for each multiply form, with no term for the operand value (the 68000's had one), and we have no 68020-68040 board to measure.
+
+Verdict: the bignum assembly does what the C does, with no data-dependent branch, address or shift; the Poly1305 assembly removes the C path's secret-dependent branch. Neither is worse than the C it replaces. AES (NetBSD's table-driven `aes-m68k.S`, as OpenSSL's own C `aes_core.c` is) is unchanged by 3.5.10-2. `ossl_fnv1a_hash` (patch 11) hashes the keys of OpenSSL's internal name and property tables, not secrets.
 
 ## Linkage
 
@@ -138,7 +168,7 @@ The package installs under `/opt/amix`:
 - `man/1/openssl`, `man/1/ossl-<command>`, `man/1/ossl-formatopt`, `ossl-nameopt`, `ossl-passopt`, `ossl-verifyopt`
 - `man/5/openssl.cnf`, `man/5/x509v3_config`
 - `man/whatis.d/openssl`
-- `doc/openssl/LICENSE`, `doc/openssl/NOTICE.aes`, `doc/openssl/NOTICE.muldi3`
+- `doc/openssl/LICENSE`, `doc/openssl/NOTICE.aes`, `doc/openssl/NOTICE.m68k`, `doc/openssl/NOTICE.muldi3`
 
 **UFS only.** Four of OpenSSL 3.5's headers have names over s5's 14 bytes (`configuration.h`, `core_dispatch.h`, `cryptoerr_legacy.h`, `sslerr_legacy.h`), and other headers include them by those names, so the roll marks the package `APKG_FSTYPE=ufs` and apkg will not install it on an s5 file system. Every system our installer makes has a UFS root, the 68030 line's too; only a system installed another way can have `/opt` on s5.
 
@@ -183,7 +213,9 @@ Sizes as rolled: `bin/openssl` 3,489,052 bytes, `libcrypto.a` 6,445,766, `libssl
 ## Test result
 
 `tests/smoke.sh` runs on the box as root after the package is installed: the version and
-`OPENSSLDIR`, known answers for SHA-256, AES-128 (FIPS-197) and X25519 (RFC 7748), 32 hex digits
+`OPENSSLDIR`, known answers for SHA-256, AES-128 (FIPS-197), X25519 (RFC 7748), an RSA-2048
+signature and its verification (the RFC 9500 test key; the bignum routines), a P-256 ECDSA
+verification (RFC 6979 A.2.5), ChaCha20 and Poly1305 (RFC 8439 2.4.2 and 2.5.2), 32 hex digits
 from `rand`, an AES-256-CBC round trip, and a P-256 certificate made and verified. It ends with
 `RES smoke PASS`.
 
