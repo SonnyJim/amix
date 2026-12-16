@@ -12,6 +12,9 @@ dopewars is a turn-based strategy game inspired by the classic Drug Wars game. P
 
 This port builds the curses-based terminal interface and enables networking support.
 
+1.4.8 is the last release that builds without GLib: later releases (1.5
+and on) need the GLib library, which AMIX does not have.
+
 ## AMIX port notes
 
 The AMIX package includes several compatibility changes:
@@ -46,15 +49,20 @@ Build using the AMIX package framework from the project root:
 make recipes/dopewars SYSTEM=../amix-system/
 ```
 
-The package depends on the `ncurses` package.
+`ncurses` is a build dependency only: its static library is linked into
+the game, so the package needs nothing else at run time.
 
 ## Running
 
 Run from an AMIX shell:
 
 ```sh
-/opt/amix/bin/dopewars
+/opt/amix/bin/dopewars -n
 ```
+
+`-n` starts a single-player game at once. Without it, every start first
+looks for a dopewars server to join and asks what to do when there is
+none.
 
 The game requires a compatible terminal and a working ncurses installation.
 
