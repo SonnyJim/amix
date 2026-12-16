@@ -4,11 +4,11 @@
 # configure probes; Autoconf declaration tests can conflict with them.
 MAKE_CFLAGS="-include $AMIX_GCC14_DECLS"
 
-# libsocket.a has objects that reference syslog. AMIX libc's syslog.o
-# implements vsyslog with vsprintf, which is why the final binaries import
-# vsprintf. NcFTP's active 64-bit formats use COMPAT's printf family or
+# libsocket.so references syslog, which the link takes from the static
+# syslog.o in AMIX libc.so; it implements vsyslog with vsprintf, which is
+# why the final binaries import vsprintf. NcFTP's active 64-bit formats use COMPAT's printf family or
 # libamixc99 snprintf/vsnprintf; HAVE_VSNPRINTF is asserted after configure.
-AMIX_LL_PRINTF_REVIEWED="the vsprintf import comes from AMIX libc vsyslog pulled in by libsocket syslog references; active long-long formats use COMPAT printf-family functions or libamixc99 snprintf/vsnprintf"
+AMIX_LL_PRINTF_REVIEWED="the vsprintf import comes from the static syslog.o (vsyslog) in AMIX libc.so, pulled in by libsocket.so syslog references; active long-long formats use COMPAT printf-family functions or libamixc99 snprintf/vsnprintf"
 
 configure_args() {
     echo --with-ncurses
@@ -36,8 +36,9 @@ pre_configure() {
     export AMIX_CPP
     export LDFLAGS="-L$NC/dest$PREFIX/lib"
 
-    # AMIX socket and networking libraries.
-    export LIBS="-Wl,-Bstatic -lsocket -Wl,-Bdynamic -lnsl -lresolv"
+    # AMIX socket and networking libraries, shared, so the programs use the
+    # box's libsocket.so and its fixes.
+    export LIBS="-lsocket -lnsl -lresolv"
 
     # Report the AMIX target identity to NcFTP's configure script.
     NCFTP_UNAME_DIR="$BUILD/uname"

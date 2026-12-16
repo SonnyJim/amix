@@ -60,8 +60,9 @@ uploaded that way.
   compilation but do not interfere with configure's declaration probes.
 - A small `uname` wrapper reports the AMIX System V target identity to
   NcFTP's configure script.
-- The socket archive is linked statically; the AMIX networking libraries
-  are included in the link flags.
+- The socket library is linked as the shared `libsocket.so`, like the
+  other packages, so the programs get its fixes and the box's choice of
+  resolver library.
 
 ## Linkage and compatibility
 
@@ -70,9 +71,9 @@ NcFTP. GCC 14 automatically links `libamixc99`, which supplies
 `snprintf()` and `vsnprintf()`.
 
 The LLPRINTF review in `build.sh` records the origin of the `vsprintf`
-import seen by the gate: objects in static `libsocket.a` reference
-`syslog()`, and AMIX libc's `syslog.o` implements `vsyslog()` using
-`vsprintf()`. The NcFTP long-long formatting paths use COMPAT's
+import seen by the gate: `libsocket.so` references `syslog()`, which the
+link takes from the static `syslog.o` in AMIX `libc.so`; it implements
+`vsyslog()` using `vsprintf()`. The NcFTP long-long formatting paths use COMPAT's
 `printf`/`fprintf` family or `libamixc99`'s `snprintf`/`vsnprintf`;
 the import is not an NcFTP long-long formatting call.
 
