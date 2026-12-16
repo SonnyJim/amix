@@ -33,6 +33,21 @@ The patches are applied in numeric order:
    FTP SIZE responses, Unix directory listings, MLST size facts and both
    `ncftpbatch -O` argument paths. It rejects invalid and overflowing values
    while retaining 64-bit `longest_int` transfer sizes and offsets.
+4. `04-amix-port-mode-default.patch` makes regular (PORT) data connections
+   the default on Amix, and says so in the manual pages (below).
+
+## Data connections: PORT by default
+
+On Amix, a data connection that the client opens itself (passive mode,
+`PASV`) can lose the end of an upload when it is closed, while the
+transfer still reports success. A data connection the server opens (PORT
+mode) arrives whole. So on Amix all the NcFTP programs use PORT mode by
+default, where upstream tries passive first.
+
+Where only passive mode works, for example behind a firewall that refuses
+incoming connections, ask for it: `-F` on `ncftpget`, `ncftpput` and
+`ncftpls`, or `set passive on` in `ncftp`. Check the size of what you
+uploaded that way.
 
 ## Configure and build notes
 
