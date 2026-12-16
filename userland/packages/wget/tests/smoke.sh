@@ -1,8 +1,13 @@
 #!/bin/sh
 #
 #  Wget 1.25.0 on-box smoke test.
-#  Run by pkg-smoke/guest.sh from userland/packages/wget/tests/.
-#  Uses the 1992 Bourne shell subset available on AMIX.
+#
+#     sh tests/smoke.sh
+#
+#  Uses the 1992 Bourne shell subset available on AMIX.  The live checks
+#  reach sites on the internet; when Wget cannot reach one (exit status 4,
+#  a network failure) the check is a SKIP, not a FAIL, since the package
+#  is not at fault.
 #
 
 WGET=/opt/amix/bin/wget
@@ -26,6 +31,16 @@ bad() {
 skip() {
     echo "RES SKIP $1"
     SKIP=`expr "$SKIP" + 1`
+}
+
+# netfail <rc> <what>: true, after a SKIP line, when Wget's exit status
+# says the site could not be reached.
+netfail() {
+    if [ "$1" -eq 4 ]; then
+        skip "$2: network failure (rc=4), no internet or the site is down"
+        return 0
+    fi
+    return 1
 }
 
 if [ -x "$WGET" ]; then
@@ -76,6 +91,8 @@ fi
 RC=$?
 if [ "$RC" -eq 0 ] && [ -s "$TMP/http.html" ]; then
     ok "HTTP download from example.com"
+elif netfail "$RC" "HTTP download from example.com"; then
+    :
 else
     bad "HTTP download failed (rc=$RC; see $TMP/http.log)"
 fi
@@ -89,6 +106,8 @@ if [ -r "$CAFILE" ]; then
     RC=$?
     if [ "$RC" -eq 0 ] && [ -s "$TMP/https.html" ]; then
         ok "verified HTTPS download from example.com"
+    elif netfail "$RC" "verified HTTPS download from example.com"; then
+        :
     else
         bad "verified HTTPS download failed (rc=$RC; see $TMP/https.log)"
     fi
@@ -117,6 +136,8 @@ if [ -r "$CAFILE" ]; then
         grep -i 'Self-signed certificate encountered' \
             "$TMP/self-signed.log" > /dev/null 2>&1; then
         ok "rejects self-signed HTTPS certificate (Wget exit 5)"
+    elif netfail "$RC" "self-signed certificate rejection"; then
+        :
     else
         bad "self-signed certificate rejection not confirmed (rc=$RC; see $TMP/self-signed.log)"
     fi
@@ -127,6 +148,8 @@ else
     RC=$?
     if [ "$RC" -eq 0 ] && [ -s "$TMP/https.html" ]; then
         ok "HTTPS TLS transfer (certificate verification disabled)"
+    elif netfail "$RC" "HTTPS TLS transfer"; then
+        :
     else
         bad "HTTPS TLS transfer failed (rc=$RC; see $TMP/https.log)"
     fi
@@ -187,6 +210,8 @@ if [ -r "$CAFILE" ]; then
         else
             bad "written HSTS policy was not applied on the next run (rc=$RC; see $TMP/hsts-readback.log)"
         fi
+    elif netfail "$RC" "live HSTS writer/readback test"; then
+        :
     else
         bad "could not obtain and persist HSTS policy (rc=$RC; see $TMP/hsts-write.log)"
     fi
