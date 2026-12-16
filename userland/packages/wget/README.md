@@ -26,8 +26,10 @@ Configure options:
 - `--disable-threads`
 
 OpenSSL is supplied by the `openssl` build dependency and linked statically.
-It is therefore not a runtime package dependency. The executable's dynamic
-dependencies are the AMIX `libsocket.so`, `libnsl.so` and system libc.
+It is therefore not a runtime package dependency. The package depends on
+`ca-cert`, the CA certificate bundle, so verified HTTPS works once it is
+installed. The executable's dynamic dependencies are the AMIX
+`libsocket.so`, `libnsl.so` and system libc.
 
 The package uses AMIX compatibility implementations for `fnmatch`,
 `isblank` and `printf`.
@@ -70,9 +72,9 @@ Installs under `/opt/amix`:
 - `doc/wget/` — upstream README, NEWS, COPYING and compatibility notices.
 
 The Mozilla CA certificate bundle is supplied separately by the `ca-cert`
-package. Install that package to enable certificate verification using
-`/opt/amix/ssl/cert.pem`. Without it, HTTPS transfers can still be made
-with certificate checking explicitly disabled, but this is not recommended.
+package, which this package depends on: Wget verifies certificates against
+`/opt/amix/ssl/cert.pem`. Without the bundle, every HTTPS download fails
+certificate verification (exit status 5).
 
 ## Architecture and limitations
 
