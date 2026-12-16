@@ -1,6 +1,6 @@
 # Amix: make regular (PORT) data connections the default.
-# On Amix a data connection the client opened (PASV) can lose the end of
-# an upload when it is closed, while the transfer still reports success;
+# On Amix a data connection the client opened (PASV) can lose part of
+# an upload, while the transfer still reports success;
 # PORT data connections are accepted by the client and arrive whole.
 # -F, or "set passive on" in ncftp, still selects passive mode.
 --- a/libncftp/ncftp.h
@@ -10,8 +10,8 @@
  #define kDefaultRedialDelay		20	/* seconds */
  
 +#if defined(__amix__)
-+/* Amix: a data connection the client opened (PASV) can lose the end of
-+ * an upload when it is closed, so PORT mode is the default there. */
++/* Amix: a data connection the client opened (PASV) can lose part of
++ * an upload, so PORT mode is the default there. */
 +#define kDefaultDataPortMode		kSendPortMode
 +#else
  #define kDefaultDataPortMode		kFallBackToSendPortMode
@@ -71,7 +71,7 @@
  Use passive (PASV) data connections.
 -The default is to use passive, but to fallback to
 +The default on Amix is regular (PORT) data connections,
-+because a passive upload there can lose the end of the file.
++because a passive upload there can lose part of the file.
 +Elsewhere the default is to use passive, but to fallback to
  regular if the passive connection fails or times out.
  .TP 8
@@ -84,7 +84,7 @@
  Use passive (PASV) data connections.
 -The default is to use passive, but to fallback to
 +The default on Amix is regular (PORT) data connections,
-+because a passive upload there can lose the end of the file.
++because a passive upload there can lose part of the file.
 +Elsewhere the default is to use passive, but to fallback to
  regular if the passive connection fails or times out.
  .TP 8
@@ -97,7 +97,7 @@
  Use passive (PASV) data connections.
 -The default is to use passive, but to fallback to
 +The default on Amix is regular (PORT) data connections,
-+because a passive upload there can lose the end of the file.
++because a passive upload there can lose part of the file.
 +Elsewhere the default is to use passive, but to fallback to
  regular if the passive connection fails or times out.
  .TP 8

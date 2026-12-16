@@ -38,10 +38,10 @@ The patches are applied in numeric order:
 ## Data connections: PORT by default
 
 On Amix, a data connection that the client opens itself (passive mode,
-`PASV`) can lose the end of an upload when it is closed, while the
-transfer still reports success. A data connection the server opens (PORT
-mode) arrives whole. So on Amix all the NcFTP programs use PORT mode by
-default, where upstream tries passive first.
+`PASV`) can lose part of an upload, while the transfer still reports
+success. A data connection the server opens (PORT mode) arrives whole.
+So on Amix all the NcFTP programs use PORT mode by default, where
+upstream tries passive first.
 
 Where only passive mode works, for example behind a firewall that refuses
 incoming connections, ask for it: `-F` on `ncftpget`, `ncftpput` and
