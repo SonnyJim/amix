@@ -1,0 +1,13 @@
+# AMIX: Define SHUT_RD when building the OCSP application.
+# AMIX: AMIX SVR4 headers omit this shutdown(2) constant. Its standard
+# AMIX: read-side value is zero, so provide the definition only when
+# AMIX: the system headers have not supplied it.
+
+--- a/apps/ocsp.c
++++ b/apps/ocsp.c
+@@ -24,0 +25,5 @@
++
++/* AMIX SVR4 defines the BSD shutdown(2) values without names. */
++#ifndef SHUT_RD
++# define SHUT_RD 0
++#endif
