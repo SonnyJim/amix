@@ -23,6 +23,13 @@ build() {
                 ;;
         esac
 
+        # the smoke test checks the installed bundle against this count
+        want=$(sed -n 's/^WANT=//p' "$HERE/tests/smoke.sh")
+        [ "$count" = "$want" ] || {
+            echo "[FAIL] the bundle has $count certificates, tests/smoke.sh WANT=$want"
+            return 1
+        }
+
         echo "  CA certificates: $count"
         echo "  Source licence: LICENSE"
     } > "$BUILD/make.log" 2>&1
@@ -49,4 +56,8 @@ stage() {
 
     cp LICENSE "$doc/LICENSE" || return 1
     chmod 0644 "$doc/LICENSE" || return 1
+
+    # LICENSE is Certifi's MPL-2.0 notice; the licence text itself
+    cp "$HERE/files/MPL-2.0" "$doc/MPL-2.0" || return 1
+    chmod 0644 "$doc/MPL-2.0" || return 1
 }

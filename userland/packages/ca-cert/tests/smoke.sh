@@ -5,10 +5,14 @@
 #     sh tests/smoke.sh
 #
 # Written for the 1992 Bourne shell: backticks and simple test commands only.
-# Checks that the installed bundle is readable, non-empty, and has matching
-# PEM certificate BEGIN and END markers.
+# Checks that the installed bundle is readable and holds exactly the number
+# of certificates packaged (WANT; the build checks it against the bundle),
+# with matching PEM BEGIN and END markers; with the openssl package
+# installed, that OpenSSL parses every certificate of it.
 
 B=/opt/amix/ssl/cert.pem
+WANT=113
+O=/opt/amix/bin/openssl
 fails=0
 
 ok()  { echo "RES ok   $*"; }
@@ -40,10 +44,22 @@ if [ -r "$B" ]; then
             ;;
     esac
 
-    if [ "$begins" -gt 0 ] && [ "$begins" -eq "$ends" ]; then
-        ok "$begins PEM certificate entries; BEGIN and END counts match"
+    if [ "$begins" -eq "$WANT" ] && [ "$ends" -eq "$WANT" ]; then
+        ok "$begins PEM certificate entries, as packaged; BEGIN and END counts match"
     else
-        bad "invalid PEM entry counts: BEGIN=$begins END=$ends"
+        bad "PEM entry counts BEGIN=$begins END=$ends, packaged $WANT"
+    fi
+
+    if [ -x "$O" ]; then
+        parsed=`"$O" crl2pkcs7 -nocrl -certfile "$B" 2>/dev/null |
+            "$O" pkcs7 -print_certs -noout 2>/dev/null | grep -c '^subject='`
+        if [ "$parsed" = "$WANT" ]; then
+            ok "OpenSSL parses all $parsed certificates"
+        else
+            bad "OpenSSL parses $parsed certificates, packaged $WANT"
+        fi
+    else
+        echo "RES skip OpenSSL parse: $O is not installed"
     fi
 else
     bad "$B is not readable"

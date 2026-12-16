@@ -19,3 +19,4 @@ f none /opt/amix/ssl/cert.pem 0644 root bin
 d none /opt/amix/doc 0755 root sys
 d none /opt/amix/doc/ca-cert 0755 root sys
 f none /opt/amix/doc/ca-cert/LICENSE 0644 root bin
+f none /opt/amix/doc/ca-cert/MPL-2.0 0644 root bin

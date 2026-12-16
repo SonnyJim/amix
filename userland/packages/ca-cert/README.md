@@ -22,16 +22,19 @@ None. The upstream certificate bundle and licence are used unchanged.
 This package has `TOOLCHAIN=none` because it contains data, not compiled code.
 
 The build checks that `certifi/cacert.pem` and the upstream `LICENSE` are
-present and non-empty, and counts the PEM certificate entries.
+present and non-empty, and counts the PEM certificate entries; the count must
+equal `WANT` in `tests/smoke.sh`, which checks the installed bundle against it.
+A new Certifi release therefore also sets `WANT`.
 
 Staging installs:
 
 - `certifi/cacert.pem` as `/opt/amix/ssl/cert.pem`;
-- the upstream licence as `/opt/amix/doc/ca-cert/LICENSE`.
+- the upstream licence notice as `/opt/amix/doc/ca-cert/LICENSE`;
+- the MPL-2.0 text as `/opt/amix/doc/ca-cert/MPL-2.0` (from `files/`).
 
-The certificate path matches the OpenSSL 1.1.1w package's configured
-`OPENSSLDIR` (`/opt/amix/ssl`), and is the default CA file location for that
-OpenSSL build.
+The certificate path is the `openssl` package's `OPENSSLDIR` (`/opt/amix/ssl`)
+default CA file, which `openssl` and the programs built against its libraries
+read without being told.
 
 ## Linkage
 
@@ -45,17 +48,24 @@ configured CA file.
 
 ## Limits
 
-The bundle is an upstream snapshot. It is not updated automatically; updates
-require packaging a newer Certifi release.
+The bundle is an upstream snapshot. It is not updated automatically: updates
+come as new versions of this package, each a newer Certifi release, through the
+usual `apkg upgrade`. `cert.pem` is not a configuration file, so an upgrade
+replaces it, removed roots included; do not edit it.
 
 Locally trusted or private certificate authorities are not added to this
-upstream bundle. Administrators needing additional trust roots should configure
-their applications to use an appropriate additional CA file or bundle.
+upstream bundle. With the `openssl` package, put each local CA certificate in
+`/opt/amix/ssl/certs/` as a PEM file and run `openssl rehash /opt/amix/ssl/certs`:
+OpenSSL also searches that directory, and the package leaves it to
+the administrator.
 
 ## Licence
 
 Certifi is distributed under the Mozilla Public License 2.0 (MPL-2.0).
-The upstream licence text is installed at `/opt/amix/doc/ca-cert/LICENSE`.
+Upstream's `LICENSE` is Certifi's notice, which names the licence and where to
+get it; it is installed at `/opt/amix/doc/ca-cert/LICENSE`, and the full
+MPL-2.0 text (Mozilla's, https://www.mozilla.org/media/MPL/2.0/index.txt) at
+`/opt/amix/doc/ca-cert/MPL-2.0`.
 
 ## Test result
 
@@ -66,3 +76,9 @@ successfully retrieved `https://example.com/` and correctly rejected the
 self-signed certificate at `https://self-signed.badssl.com/` (exit status 5).
 `pkgrm ca-cert` succeeded and removed both installed files and the package
 registration.
+
+With OpenSSL 3.5.10, on the 68030 and 68060 images in Amiberry and on an A4000T with a 68060:
+the smoke test found the packaged 113 certificates and OpenSSL parsed all of them, and `apkg
+remove ca-cert` left nothing behind. On the A4000T, `openssl s_client` verified `example.com` and
+`github.com` with the bundle and refused the expired, self-signed, untrusted-root and wrong-host
+certificates of `badssl.com`.
