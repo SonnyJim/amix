@@ -63,6 +63,11 @@ mode in `ncftp` after the upgrade; `set passive optional` in `ncftp`
 restores the default. `ncftpget`, `ncftpput` and `ncftpls` do not read
 that file.
 
+A passive download is slower than a PORT one on Amix: 700 KB took
+4.1-5.9 s passive and 0.5-0.8 s with PORT on the 1.1 images under
+Amiberry, the same in 3.2.7-1 and 3.2.7-2. Where the server can connect
+back, `-E` (or `set passive off`) is the faster choice for downloads.
+
 ## Configure and build notes
 
 - The package uses the GCC 14 `configure` build style and configures with
@@ -123,6 +128,26 @@ framework, compatibility handling, package normalisation and related
 build tooling.
 
 ## Test result
+
+### 3.2.7-2
+
+Tested under Amiberry on the 1.1 images (68030 kernel and 68060 kernel),
+each with `libsockfix` 1.0-1 and with 1.0-2, against a test FTP server
+that sends its reply to an upload only after the end of the file:
+
+- `ncftpput` with the default (now passive) and with `-F`: 13 of 13
+  uploads of a 716,800-byte file arrived whole in each of the four
+  setups; with `-E` (PORT), 3 of 3. On 3.2.7-1, 1 of 39 passive uploads
+  arrived whole; the short ones exited with status 0, except one that
+  hung for 135 s and failed.
+- `ncftpget` passive and PORT, `ncftpls -l` passive and PORT: the same
+  bytes, lines and times as 3.2.7-1.
+- `apkg upgrade ncftp` from 3.2.7-1: `pkgchk` clean, `tests/smoke.sh`
+  passed. A user's `passive=on` and the `passive=off` that 3.2.7-1
+  wrote were kept; interactive `ncftp` puts used PASV, PORT and, for a
+  user without preferences, PASV, all whole.
+
+### 3.2.7-1
 
 Built successfully with `make recipes/ncftp SYSTEM=../amix-system/`
 using GCC 14. All package build and packaging gates passed.
