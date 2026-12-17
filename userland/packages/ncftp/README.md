@@ -32,21 +32,36 @@ The patches are applied in numeric order:
    FTP SIZE responses, Unix directory listings, MLST size facts and both
    `ncftpbatch -O` argument paths. It rejects invalid and overflowing values
    while retaining 64-bit `longest_int` transfer sizes and offsets.
-4. `04-amix-port-mode-default.patch` makes regular (PORT) data connections
-   the default on Amix, and says so in the manual pages (below).
+4. `04-amix-upload-reply-before-close.patch` makes an upload read the
+   server's reply before it closes the data connection (below).
 
-## Data connections: PORT by default
+## Uploads: the reply before the close
 
-On Amix, a data connection that the client opens itself (passive mode,
-`PASV`) can lose part of an upload, while the transfer still reports
-success. A data connection the server opens (PORT mode) arrives whole.
-So on Amix all the NcFTP programs use PORT mode by default, where
-upstream tries passive first.
+On Amix the stock close does not linger: closing a socket drops
+whatever the other end has not yet acknowledged. NcFTP ends an upload
+by shutting down its sending side and waiting for the server to close
+the data connection, and only then closes it. On Amix that wait, a `select()` on the data socket, returns
+at once, so the close could come before the server had the whole file.
+Up to 3.2.7-1 a passive (`PASV`) upload could lose its tail while still
+reporting success, and 3.2.7-1 used PORT mode by default for that
+reason.
 
-Where only passive mode works, for example behind a firewall that refuses
-incoming connections, ask for it: `-F` on `ncftpget`, `ncftpput` and
-`ncftpls`, or `set passive on` in `ncftp`. Check the size of what you
-uploaded that way.
+From 3.2.7-2 an upload reads the server's reply before it closes the
+data connection. The server sends that reply only once it has read the
+whole file, so nothing is left to drop. Downloads and failed uploads
+keep upstream's order: a server that is still sending would not reply
+until the data connection closed.
+
+Passive mode is the default again, as upstream: passive first, and
+PORT if the passive connection fails. `-E` on `ncftpget`, `ncftpput`
+and `ncftpls`, or `set passive off` in `ncftp`, selects PORT mode.
+
+`ncftp` writes all its settings to `~/.ncftp/prefs_v3` the first time
+a user runs it. A user who ran `ncftp` 3.2.7-1 therefore has
+`passive=off` there, written as that version's default, and keeps PORT
+mode in `ncftp` after the upgrade; `set passive optional` in `ncftp`
+restores the default. `ncftpget`, `ncftpput` and `ncftpls` do not read
+that file.
 
 ## Configure and build notes
 
