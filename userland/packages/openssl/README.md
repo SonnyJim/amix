@@ -192,23 +192,23 @@ The trust store is the `ca-cert` package's `/opt/amix/ssl/cert.pem`; install it 
 - No `c_rehash` (Perl); `openssl rehash` does its work.
 - UFS only (above).
 - `s_client` and `s_server` wait on standard input with `select()`, which AMIX refuses for `/dev/null` ("bad select 19"). In a script, give them a pipe: `echo Q | openssl s_client -connect host:443`.
-- Against 1.1.1w, 3.5 costs time and memory on these machines (measured on the real 68060s): a program's first TLS context takes 0.7-0.8 s (1.1.1w 0.05 s), a handshake 1.0-1.8 s more, a TLS process about 1.5 MB more memory, and a program linked with the libraries about 1.2 MB more disk.
+- Against 1.1.1w, 3.5 costs time and memory on these machines (3.5.10-1, measured on the real 68060s): a program's first TLS context takes 0.7-0.8 s (1.1.1w 0.05 s), a handshake 1.0-1.8 s more, a TLS process about 1.5 MB more memory, and a program linked with the libraries about 1.2 MB more disk. 3.5.10-2 takes about 0.12 s off the first context and 0.5 s off a handshake (below).
 
 ## Gates
 
 Built with `make recipes/openssl` in the make-dist container:
 
-- GCC 14 strict compilation: no implicit declarations, no pointer/integer conversions, no `-Wno-error`; `-mno-strict-align` on all 1,133 compile lines.
+- GCC 14 strict compilation: no implicit declarations, no pointer/integer conversions, no `-Wno-error`; `-mno-strict-align` on all 1,135 compile lines.
 - COMPAT: `nanosleep`, `printf`, `strtoimax`, `strtoll`, `strtoull`, `strtoumax`, all used by `openssl`.
 - 68060 gate: clean on all three scanners (no 64-bit `mul`/`div`, `movep`, `cmp2`/`chk2`/`cas2`; 281 switch tables sized), with the known-limit note for 4 tables.
 - FPU: `openssl` 624, `libcrypto.a` 253, `libssl.a` 3 FPU instructions, none 040/060-only: they need a 68881/68882, a 68040 or 68060 FPU, or the software FPU of the 68LC060 kernels.
 - LLPRINTF: reviewed (above).
 - UNDEF/NEEDED: `libsocket.so`, `libnsl.so`, `/usr/lib/libc.so.1`.
-- PROTO (225 paths), LICENCE (`LICENSE`, `NOTICE.aes`, `NOTICE.muldi3`), MAN (59 pages).
+- PROTO (226 paths), LICENCE (`LICENSE`, `NOTICE.aes`, `NOTICE.m68k`, `NOTICE.muldi3`), MAN (59 pages).
 - UFS mark: `APKG_FSTYPE=ufs`, the four headers above.
 - CONFFILES: `openssl.cnf` as `e conffile`, with `i.conffile` and `r.conffile`.
 
-Sizes as rolled: `bin/openssl` 3,489,052 bytes, `libcrypto.a` 6,445,766, `libssl.a` 837,868; the package 13.8 MB.
+Sizes as rolled: `bin/openssl` 3,487,820 bytes, `libcrypto.a` 6,445,682, `libssl.a` 837,868; the package 13.8 MB.
 
 ## Test result
 
@@ -235,3 +235,34 @@ with a 68060:
   `openssl.cnf.new`; `apkg conffiles resolve` kept the edit and removed `.new`;
 - `apkg remove` of both packages left the contents file as it was before, and `contents-fsck`
   found nothing.
+
+### 3.5.10-2
+
+The rolled package was installed with `apkg` as an upgrade of 3.5.10-1 (with `ca-cert`, from local
+repositories) on the 1.1 k30 image (68030) and the 1.1 k46 image (68060) in Amiberry, and on an
+A4000T with a 68060 (the 1.1.2 k46 disk):
+
+- `tests/smoke.sh` passing before and after the upgrade; `pkgchk` clean; an edited `openssl.cnf`
+  kept (the default is unchanged from 3.5.10-1, so no `openssl.cnf.new`);
+- OpenSSL's own tests, built against the package's `libcrypto.a` and `libssl.a`, all passing:
+  `bntest` (built-in and the `bnsum`, `bnmul`, `bnshift`, `bnexp`, `bnmod`, `bngcd` files),
+  `bn_internal_test`, `poly1305_internal_test`, `chacha_internal_test`, `rsa_test`, `rsa_mp_test`,
+  `ectest`, `ecdsatest`, `ec_internal_test`, and `evp_test` over the Poly1305, ChaCha20-Poly1305,
+  RSA, ECDSA (with RFC 6979), ECDH, ECC and X25519/X448 files;
+- `curl` 8.24.0 linked with each version, TLS 1.3 handshakes against local test servers.
+
+Speed against 3.5.10-1 (operations per second, 3.5.10-2 over 3.5.10-1; `openssl speed`, and RSA
+from a small timing program):
+
+| | 68030 (Amiberry) | 68060 (Amiberry) | 68060 (A4000T) |
+|---|---|---|---|
+| RSA-2048 sign | 1.64 | 1.59 | 1.53 |
+| RSA-2048 verify | 1.70 | 1.61 | 1.52 |
+| ECDSA P-256 sign | 1.52 | 1.48 | 1.31 |
+| ECDH P-256 | 1.42 | 1.52 | 1.28 |
+| ChaCha20-Poly1305, 16 KiB | 1.49 | 1.58 | 1.76 |
+
+On the A4000T, a program's first `SSL_CTX_new` takes 0.55 s (3.5.10-1 0.67 s; 0.67 s also with
+3.5.10-2's assembly but without patch 11), and a `curl` handshake with a CA file of two roots
+1.66 s (3.5.10-1 2.18 s; median of 20). With a full Mozilla bundle (115 roots), loading the bundle
+(2.4 s) dominates and the handshake is 4.30 s (3.5.10-1 4.47 s).
