@@ -1,3 +1,7 @@
+## 2026-12-17 — test: T42 writes the kernel-space record before the installs (pkgtools-rel ce8903ec)
+
+- Written after them, the record could take the inode of a directory removed under fakeroot and look like one to pkgrm, so the guard test failed on filesystems that reuse inode numbers (red on CI only). pkgrm and the packages are unchanged.
+
 ## 2026-12-15 — apkg 0.3.18.4: remove keeps a module another module depends on (pkgtools-rel c7e87724, da273918)
 
 - `apkg remove` and `apkg purge` refuse a kernel module that another installed module names in depend=, before anything is touched: one line names the module that needs it and what to remove first, exit 5. kbootset would refuse the next boot generation otherwise, with the package already gone.
