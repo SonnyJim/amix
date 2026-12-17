@@ -249,7 +249,8 @@ A4000T with a 68060 (the 1.1.2 k46 disk):
   `bn_internal_test`, `poly1305_internal_test`, `chacha_internal_test`, `rsa_test`, `rsa_mp_test`,
   `ectest`, `ecdsatest`, `ec_internal_test`, and `evp_test` over the Poly1305, ChaCha20-Poly1305,
   RSA, ECDSA (with RFC 6979), ECDH, ECC and X25519/X448 files;
-- `curl` 8.24.0 linked with each version, TLS 1.3 handshakes against local test servers.
+- `curl` 8.24.0 linked with each version, against local test servers: TLS 1.2 and 1.3 handshakes
+  with RSA and ECDSA certificates, and 1 MiB downloads over ChaCha20-Poly1305.
 
 Speed against 3.5.10-1 (operations per second, 3.5.10-2 over 3.5.10-1; `openssl speed`, and RSA
 from a small timing program):
