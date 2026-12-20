@@ -1,13 +1,13 @@
 PKG=zz9kbus30
-NAME=zz9kbus-k30 1.0.0-2 - ZZ9000-family board registry module, k30 line
+NAME=zz9kbus-k30 1.0.0-3 - ZZ9000-family board registry module, k30 line
 ARCH=Amiga
-VERSION=1.0.0-2
+VERSION=1.0.0-3
 CATEGORY=system
 CLASSES=none
 VENDOR=amix
-PSTAMP=amix-zz9kbus30-1.0.0-2
+PSTAMP=amix-zz9kbus30-1.0.0-3
 # Kernel space (amix-dlm C2-2, C3-5 v4 sec 1): a role=module entry of the #ext kpkg block
 # (line=k30), never an ordinary entry.  Catalog name zz9kbus-k30, pkginst zz9kbus30; VERSION
 # is kernel/modules/zz9kbus/module/VERSION, the same on both lines.
 APKG_DESC=The registry between ZZ9000-family board drivers (the Z3660's, a ZZ9000's) and the service channel zz9ksvc, as a boot-class kernel module for the 68030 line module kernel kernel-k30-m: /etc/conf/mod.d/zz9kbus.
-DESC=The kernel/modules zz9kbus module for the 68030 line: a misc module of a few hundred bytes, boot class, resident on a box with a Z3660 or a ZZ9000 (match), loaded elsewhere when a board driver or zz9ksvc names it in depend.  Board drivers register the board they found; zz9ksvc takes it from here.  No device, no parameter.  /etc/conf/modreg.d/zz9kbus holds the package's defaults (none).  The package writes no boot store; after the install apkg runs kbootset build and commit (or prints the command when bootset=manual).  MIT.
+DESC=The kernel/modules zz9kbus module for the 68030 line: a misc module of about 3 KB, boot class, resident on a box with a Z3660 or a ZZ9000 (match): kept when one of their boards is in the AutoConfig list, or when the Z3660's fixed window 0x10000000 passes a gate that writes nothing (an A3000 or A4000 identified from its Kickstart and chipset, no boot memory and no other board there, no bus error, no mirror of memory), refused elsewhere.  Board drivers register the board they found; zz9ksvc takes it from here.  No device; `param fixed=1` in /etc/conf/modreg.local.d/zz9kbus skips the gate's machine check, `param fixed=-1` never probes the window.  /etc/conf/modreg.d/zz9kbus holds the package's defaults (none).  The package writes no boot store; after the install apkg runs kbootset build and commit (or prints the command when bootset=manual).  MIT.
