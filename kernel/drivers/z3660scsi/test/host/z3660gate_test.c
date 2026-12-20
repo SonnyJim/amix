@@ -93,6 +93,17 @@ gate()
 	return zg_fixed_gate( ZM_WIN, SPAN);
 }
 
+#ifdef	ZFW_NOPARAM
+/* built a second time with -DZFW_NOPARAM, as z3660eth and zz9kbus include it */
+static void
+test_param()
+{
+	machine( k_a1200, N(k_a1200), 0x2300);
+	CHECK( gate() == ENXIO && zg_fixed_machine == 1 && lines == 1
+	       && strstr( said, "skips this check") == 0 && strstr( said, "(card.resource)\n") != 0,
+	       "ZFW_NOPARAM: the machine refusal names no parameter");
+}
+#else
 static void
 test_param()
 {
@@ -119,6 +130,7 @@ test_param()
 		CHECK( zg_fixed_mode == t[i].mode && zg_fixed_bad == t[i].bad && lines == t[i].lines, msg);
 	}
 }
+#endif
 
 static void
 test_machine()
@@ -157,7 +169,7 @@ test_machine()
 			       && zg_fixed_machine == 0 && lines == 0 && zm_probe_calls == 1, msg);
 		else
 			CHECK( r == ENXIO && zg_fixed_model == t[i].model && zg_fixed_machine == 1
-			       && lines == 1 && strstr( said, "fixed=1 skips this check") != 0
+			       && lines == 1 && (strstr( said, "fixed=1 skips this check") != 0) == (ZFW_HINT[0] != 0)
 			       && zm_probe_calls == 0 && zm_rd_win == 0 && zm_rd_bi == 0, msg);
 	}
 	machine( k_a4000t, N(k_a4000t), 0x2300);
@@ -378,7 +390,7 @@ char	**argv;
 		romfiles( argc, argv);
 		return 0;
 	}
-	printf( "=== the Z3660 fixed-window gate (z3660gate.c) ===\n");
+	printf( "=== the Z3660 fixed-window gate (z3660gate.c)%s ===\n", ZFW_HINT[0] ? "" : ", ZFW_NOPARAM");
 	test_param();
 	test_never();
 	test_machine();

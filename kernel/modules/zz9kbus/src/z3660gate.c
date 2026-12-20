@@ -60,15 +60,21 @@
  * Each refusal has its own counter, readable with kmem by name; see the
  * declarations below.  The module's `fixed` parameter (C3-1 int, the
  * Master's `$param fixed:int:0:-1:1`): 0 auto (all checks), 1 force (check
- * a skipped, b to e still apply), -1 never.
+ * a skipped, b to e still apply), -1 never.  Only z3660scsi declares it.  A
+ * boot generation holds at most 32 param records (AXM_MAXPARAM, a boot2
+ * limit), and the full 1.1 module set already declares 30 on k30 and 29 on
+ * k46: one more each in z3660eth and zz9kbus would leave k30 with no boot
+ * generation at all.  Those two define ZFW_NOPARAM: no ZFW(param), the mode
+ * stays 0 (auto), and the machine refusal names no parameter.
  *
  * THE INCLUDING MODULE defines, before the #include:
  *   ZFW(n)    the name of the gate's item n, `<prefix>_fixed_ ## n` (the
  *             kernel build's cpp is -traditional and pastes with an empty
  *             comment between the two instead; __STDC__ tells them apart)
  *   ZFW_TAG   the module's console tag, a string
- * and has ENXIO and printf declared.  It calls ZFW(param)(params) in _load
- * before the gate, and ZFW(gate)(base, span) once.  The window and every
+ * and has ENXIO and printf declared.  Without ZFW_NOPARAM it calls
+ * ZFW(param)(params) in _load before the gate; every includer calls
+ * ZFW(gate)(base, span) once.  The window and every
  * address read lie in the
  * low 1 GB, which both kernel lines map one to one (phystokv(p) == p), so
  * the gate reads physical addresses directly; memory above 0x40000000 is
@@ -128,6 +134,11 @@ long		ZFW(model);	/* check a: 3000, 4000, 1200 (card.resource), 0  */
 unsigned long	ZFW(tags);	/* resident tags the ROM walk found              */
 unsigned long	ZFW(at);	/* the address the last refusal named            */
 
+#ifdef	ZFW_NOPARAM
+#define	ZFW_HINT	""
+#else
+#define	ZFW_HINT	"; fixed=1 skips this check"
+
 /* the `fixed` parameter: C3-1's int form, decimal with an optional '-' */
 void
 ZFW(param)( params)
@@ -175,6 +186,7 @@ char	*params;
 	}
 	ZFW(mode) = v;
 }
+#endif
 
 /* the NUL-terminated string at ROM address a is s (read inside the ROM only) */
 static int
@@ -399,8 +411,8 @@ unsigned long	b, span;
 	}
 	if (ZFW(mode) == 0 && (why = ZFW(machine_why)()) != 0) {
 		ZFW(machine)++;
-		printf( "%s: fixed window 0x%x refused: %s; fixed=1 skips this check\n",
-			ZFW_TAG, (unsigned int)b, why);
+		printf( "%s: fixed window 0x%x refused: %s%s\n",
+			ZFW_TAG, (unsigned int)b, why, ZFW_HINT);
 		return ENXIO;
 	}
 	for (i = 0; i < 16; i++) {

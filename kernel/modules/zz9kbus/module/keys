@@ -4,11 +4,10 @@
 # with no major, boot class: resident on a box with one of the boards it serves (match,
 # read in the boot pass only); board drivers and zz9ksvc name it in depend=, which loads
 # it first wherever the boot pass did not.  _load keeps it only with a board of those
-# keys listed, or past the fixed-window gate (src/z3660gate.c); param fixed is that
-# gate's mode: 0 auto, 1 skip its machine check, -1 never probe the fixed window.
+# keys listed, or past the fixed-window gate (src/z3660gate.c), always in full: no
+# parameter (a boot generation's 32 param records; z3660gate.c says why).
 name=zz9kbus
 class=boot
 match=zorro:144b:01,mobo:z3660-window,zorro:6d6e:03,zorro:6d6e:04
 unload=never
-param=fixed:int:0:-1:1
 desc=ZZ9000-family board registry

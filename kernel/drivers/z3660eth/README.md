@@ -143,8 +143,9 @@ Discovery mirrors `z3660.c`: `autocon(0x144B0001)`, else the fixed combo base
 read (a bus error there is absence, not a panic); in the module only past the gate of
 `src/z3660gate.c`, the same text as z3660scsi's and zz9kbus's, which writes nothing and
 refuses a machine not identified as an A3000 or A4000, boot memory or another board over
-the window, a bus error, or a mirror of memory there (parameter `fixed`: 0 auto, 1 skip
-the machine check, -1 never; amix issue 19; the gate and its limits:
+the window, a bus error, or a mirror of memory there (always in full: z3660eth has no
+`fixed` parameter as z3660scsi has, since a boot generation holds 32 param records and
+the 1.1 set declares 30 on k30; amix issue 19; the gate and its limits:
 `kernel/drivers/z3660scsi/module/README.md`) — then verified via the firmware MAC register: MAC_HI must hold
 bytes 0–1 in its low half, nothing above, unicast, so no open-bus pattern passes. When the whole window
 lies below `VSECT1` (`0x40000000`) the physical base is used as the kernel VA

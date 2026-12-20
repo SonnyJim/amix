@@ -37,7 +37,7 @@ whole board. `include/sys/zz9kbus.h` describes both sides.
 | `class` | `boot`, with `match` the boards it serves: resident on a box with one of them; elsewhere `depend=` loads it when a board driver or `zz9ksvc` needs it |
 | `match` | `zorro:144b:01` (the Z3660), `mobo:z3660-window`, `zorro:6d6e:03` and `zorro:6d6e:04` (the ZZ9000, Zorro II and III) |
 | `unload` | `never` |
-| `param` | `fixed:int:0:-1:1`, the fixed-window gate's mode: 0 auto, 1 force (its machine check skipped), -1 never |
+| `param` | none |
 
 `_load` keeps the module only where a board it serves can be: one of `zorro:144b:01`,
 `6d6e:03`, `6d6e:04` in the AutoConfig list (`autocon`), else the Z3660's fixed window
@@ -47,10 +47,11 @@ boot memory region and no other AutoConfig board over the window, no bus error a
 `0x10002024`, no mirror of memory there (the gate and its limits:
 `kernel/drivers/z3660scsi/module/README.md`). Elsewhere `_load` returns `ENXIO` with one
 console line `zz9kbus: fixed window 0x10000000 refused: …`, and a dependent module is not
-loaded either. The counters are `zz9kbus_fixed_*` (kmem, by name). Set the parameter in
-`/etc/conf/modreg.local.d/zz9kbus` (`param fixed=1`), then `kbootset build && kbootset commit`.
+loaded either. The counters are `zz9kbus_fixed_*` (kmem, by name). The gate runs in full,
+always: zz9kbus has no `fixed` parameter as z3660scsi has (`ZFW_NOPARAM`), because a boot
+generation holds at most 32 param records and the 1.1 module set declares 30 on k30.
 
-Image 3,452 bytes, file 6,673 bytes on both lines; no kernel memory requests; DDI imports
+Image 2,996 bytes, file 6,042 bytes on both lines; no kernel memory requests; DDI imports
 `mod_miscops`, `autocon`, `bootinfo`, `bprobe`, `printf`.
 
 ## Building and testing
@@ -65,8 +66,8 @@ third board), `get` and `put` (holds counted, units out of range), unregistering
 (`EBUSY` until the last put), reuse of a freed unit, and `_unload` refused while boards are
 registered; `_load` with each listed board (the gate not run), and with none: an A1200
 Kickstart refused, an A4000 with the Z3660 at the window kept, listed RAM and another board in
-the 128 MB refused, `fixed=-1` and `fixed=1`. Then the gate's own test (`z3660gate_test.c`,
-64 cells) and the pins.
+the 128 MB refused, and a `fixed=` in the parameter string not read. Then the gate's own test
+(`z3660gate_test.c`, built with `-DZFW_NOPARAM` as zz9kbus.c includes it: 51 cells) and the pins.
 
 ## Packages
 

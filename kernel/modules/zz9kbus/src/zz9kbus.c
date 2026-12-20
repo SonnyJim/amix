@@ -12,8 +12,9 @@
  * list (the Z3660's zorro:144b:01, a ZZ9000's 6d6e:03 or 6d6e:04), else the Z3660's
  * fixed window 0x10000000 past the gate of z3660gate.c (the same text as in z3660scsi
  * and z3660eth: no write; the machine identified as an A3000 or A4000, no memory, no
- * other board, no bus error and no mirror of memory there; the `fixed` parameter).
- * The registry itself touches no board.
+ * other board, no bus error and no mirror of memory there), always in full: the module
+ * declares no parameter (ZFW_NOPARAM; z3660gate.c says why).  The registry itself
+ * touches no board.
  */
 #include <sys/types.h>
 #include <sys/param.h>
@@ -32,6 +33,7 @@ extern int printf();
 #define ZFW(n)	zz9kbus_fixed_/**/n
 #endif
 #define ZFW_TAG	"zz9kbus"
+#define ZFW_NOPARAM	/* no `fixed` parameter: the manifest's param records (z3660gate.c) */
 #include "z3660gate.c"
 
 #define ZZ9KBUS_FIXED	0x10000000UL	/* the Z3660's window without AutoConfig */
@@ -107,7 +109,6 @@ char *params;
 	if (autocon(0x144B0001, 0, &b, &n) || autocon(0x6D6E0003, 0, &b, &n) ||
 	    autocon(0x6D6E0004, 0, &b, &n))
 		return 0;
-	zz9kbus_fixed_param(params);
 	return zz9kbus_fixed_gate(ZZ9KBUS_FIXED, ZZ9KBUS_SPAN);
 }
 

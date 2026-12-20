@@ -123,7 +123,10 @@ TF1260 shape, `mh_Lower` not 64 KB aligned, a 64 MB part, a chip RAM mirror,
 blank and two-value memory, chance zero/ones data); no read at or above 1 GB;
 and in every cell no write anywhere. `z3660_modtest` adds the module's `_load`
 cells over the gate (an A1200 Kickstart refused, `fixed=1`, an A3000 on ECS,
-`fixed=-1`, a bad value, another board, AutoConfig on ECS, a mirror).
+`fixed=-1`, a bad value, another board, AutoConfig on ECS, a mirror).  z3660eth
+and zz9kbus build the same test with `-DZFW_NOPARAM`, as they include the gate:
+51 cells (the parser's 14 left out, one cell that the machine refusal then
+names no parameter).
 `build/z3660gate_test --rom VPOSR FILE...` runs check a over real Kickstart
 images and prints each verdict. The gate and its three test files are one
 text in `kernel/drivers/z3660scsi`, `kernel/drivers/z3660eth` and

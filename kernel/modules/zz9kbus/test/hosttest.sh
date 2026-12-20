@@ -76,7 +76,7 @@ main(void)
 	CHECK(td_load("") == 0 && zm_rd_rom == 0 && zm_rd_vposr == 0 && zm_probe_calls == 0,
 	    "the Z3660 listed (144b:01): loaded, the gate not run");
 	listed = 0x6D6E0003UL;
-	CHECK(td_load("fixed=-1") == 0 && zz9kbus_fixed_never == 0, "a ZZ9000 Z2 listed: loaded, even with fixed=-1");
+	CHECK(td_load("") == 0 && zm_rd_rom == 0, "a ZZ9000 Z2 listed: loaded");
 	listed = 0x6D6E0004UL;
 	CHECK(td_load("") == 0 && zm_rd_rom == 0, "a ZZ9000 Z3 listed: loaded");
 	listed = 0;
@@ -93,10 +93,12 @@ main(void)
 	zm_board(0, 0x0202, 0x54, 0x17000000UL, 0x01000000UL);
 	CHECK(td_load("") == ENXIO && zz9kbus_fixed_board == 1, "a board at 0x17000000, inside the 128 MB: ENXIO (board)");
 	zm_reset(); zm_kick(a4000, 2); zz9kbus_fixed_reset();
-	CHECK(td_load("fixed=-1") == ENXIO && zz9kbus_fixed_never == 1 && zm_rd_rom == 0, "fixed=-1: ENXIO, nothing read");
+	zm_mem(0, 0x08000000UL, 0x10000000UL);
+	CHECK(td_load("fixed=-1") == 0 && zz9kbus_fixed_never == 0 && zz9kbus_fixed_ok == 1,
+	    "no parameter: a fixed=-1 in the string is not read, the gate runs, loaded");
 	zm_reset(); zm_kick(a1200, 2); zz9kbus_fixed_reset();
-	CHECK(td_load("fixed=1") == 0 && zz9kbus_fixed_mode == 1 && zz9kbus_fixed_ok == 1,
-	    "fixed=1 on the A1200 Kickstart, a board there: loaded");
+	CHECK(td_load("fixed=1") == ENXIO && zz9kbus_fixed_mode == 0 && zz9kbus_fixed_machine == 1,
+	    "no parameter: a fixed=1 in the string is not read, the A1200 Kickstart refused");
 	zm_reset(); zm_kick(a4000, 2);
 	listed = 0x144B0001UL;
 	CHECK(td_unload() == 0, "unload with no board");
@@ -153,8 +155,9 @@ ${HOSTCC:-cc} -std=gnu89 -Wall -Wno-unused-function -I"$tmp/inc" -I"$top/include
 "$tmp/t" > "$tmp/t.out" || { cat "$tmp/t.out"; exit 1; }
 grep -v '^zz9kbus: fixed window' "$tmp/t.out"
 
-# the fixed-window gate itself (the same text and test as in z3660scsi and z3660eth)
-${HOSTCC:-cc} -std=gnu89 -Wall -Wno-unused-function -I"$top/zz9kbus/src" -I"$top/zz9kbus/test" \
+# the fixed-window gate itself (the same text and test as in z3660scsi and z3660eth),
+# built as zz9kbus.c includes it (ZFW_NOPARAM)
+${HOSTCC:-cc} -std=gnu89 -Wall -Wno-unused-function -DZFW_NOPARAM -I"$top/zz9kbus/src" -I"$top/zz9kbus/test" \
 	-o "$tmp/g" "$top/zz9kbus/test/z3660gate_test.c" "$top/zz9kbus/test/z3660gate_model.c" 2> "$tmp/cc.log" \
 	|| { cat "$tmp/cc.log" >&2; exit 1; }
 [ ! -s "$tmp/cc.log" ] || { cat "$tmp/cc.log" >&2; echo "hosttest: compiler warnings" >&2; exit 1; }

@@ -10,7 +10,8 @@
 # code is unchanged, only .moddata cc= differs (gcc-2.7.2.3-33ebadc).
 # 1.0.0-3 (2026-12-20): _load keeps the module only with a board of its
 # match listed, or past the fixed-window gate (no write; an A3000 or A4000,
-# no memory, no other board and no mirror there); param fixed (amix issue 19).
+# no memory, no other board and no mirror there), always in full: no
+# parameter (32 param records a generation) (amix issue 19).
 
 KM_NAME=zz9kbus
 KM_SHORT=zz9kbus
@@ -18,9 +19,9 @@ KM_REPO=kernel/modules/zz9kbus
 KM_VERSION=1.0.0-3
 
 KM_K30_OBJ=kernel/modules/zz9kbus/build/k30/mod.d/zz9kbus
-KM_K30_SHA=9a0234dd4d22e35d193ebe6c7cef8628bdb782e199c3918786f51ba1dc2a1a43
+KM_K30_SHA=584e98e307230217bc687353dfbd4eb615eee57fbbbc7a2bf55f714239342f4e
 KM_K46_OBJ=kernel/modules/zz9kbus/build/k46/mod.d/zz9kbus
-KM_K46_SHA=fed98a2ed035565f21901e413f9ec3ddb4b46f24b667f5c18ded007daa807de6
+KM_K46_SHA=e52b366434ce093703fb4cbaa0328ed6f8e3e5378e1f89b51706a40313ef57a5
 KM_K30_DEPS=
 KM_K46_DEPS=
 

@@ -240,7 +240,7 @@ unsigned long z3660eth_int6_n, z3660eth_int2_n;		/* claims, kmem-readable */
 /*
  * The module form: the fixed base passes z3660gate.c (the same text in
  * z3660scsi and zz9kbus) before any access of z3660eth_map's own.  It makes
- * no write: the machine identified as an A3000 or A4000 (unless fixed=1), no
+ * no write: the machine identified as an A3000 or A4000, no
  * boot memory region and no other AutoConfig board over the window, a
  * read-only bprobe that does not fault, and the window not a mirror of
  * memory.  0 = go on to the MAC reads; ENXIO = refused, one "zen:" console
@@ -252,6 +252,7 @@ unsigned long z3660eth_int6_n, z3660eth_int2_n;		/* claims, kmem-readable */
 #define ZFW(n)	z3660eth_fixed_/**/n
 #endif
 #define ZFW_TAG	"zen"
+#define ZFW_NOPARAM	/* no `fixed` parameter: the gate in full, always (z3660gate.c) */
 #include "z3660gate.c"
 #endif
 
@@ -2387,7 +2388,6 @@ char *params;
     }
     if (z3660eth_intrl2 != 0 && z3660eth_intrl2 != 1)
 	z3660eth_intrl2 = 1;
-    z3660eth_fixed_param(params);	/* fixed=: the gate's mode (z3660gate.c) */
 
     z3660eth_autoconfigured = 1;	/* z3660eth_autoconfig() is this, here */
     if ((e = z3660eth_map(0)) != 0) {

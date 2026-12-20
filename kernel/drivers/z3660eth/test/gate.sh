@@ -2,7 +2,8 @@
 # gate.sh -- host test of the fixed-window gate (src/z3660gate.c) the module form
 # runs before z3660eth_map touches the fixed window: z3660gate_test.c on the model
 # machine of z3660gate_model.c, then the four files against z3660gate.sha256 (the
-# same gate, test and pins as in kernel/drivers/z3660scsi and kernel/modules/zz9kbus).
+# same gate, test and pins as in kernel/drivers/z3660scsi and kernel/modules/zz9kbus),
+# built as z3660eth.c includes it (ZFW_NOPARAM: no `fixed` parameter).
 #
 #   usage: sh test/gate.sh        (HOSTCC overrides cc)
 # MIT licence, see kernel/drivers/z3660eth/LICENSE in the amix repository.
@@ -10,7 +11,7 @@ set -e
 top=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp:?}"' EXIT
-${HOSTCC:-cc} -std=gnu89 -Wall -Wno-unused-function -I"$top/src" -I"$top/test" \
+${HOSTCC:-cc} -std=gnu89 -Wall -Wno-unused-function -DZFW_NOPARAM -I"$top/src" -I"$top/test" \
 	-o "$tmp/g" "$top/test/z3660gate_test.c" "$top/test/z3660gate_model.c" 2> "$tmp/cc.log" \
 	|| { cat "$tmp/cc.log" >&2; exit 1; }
 [ ! -s "$tmp/cc.log" ] || { cat "$tmp/cc.log" >&2; echo "gate: compiler warnings" >&2; exit 1; }

@@ -28,7 +28,8 @@
 # 1.0.0-14 (2026-12-20): module 1.0.0-8, the fixed window probed only past
 # the gate z3660scsi and zz9kbus share (no write; an A3000 or A4000, no
 # memory, no other board and no mirror there) in place of the AGA test and
-# the bprobe; param fixed (amix issue 19).
+# the bprobe, always in full (no parameter: a boot generation holds 32
+# param records, and the 1.1 set declares 30 on k30) (amix issue 19).
 
 KM_NAME=z3660eth
 KM_SHORT=zeth
@@ -36,8 +37,8 @@ KM_REPO=kernel/drivers/z3660eth
 KM_VERSION=1.0.0-8
 KM_PKG_VERSION=1.0.0-14
 
-KM_K30_SHA=1bbf1cd4f78fec8b9859133b7bb9f807d5f7b49a3971dcbd9f1954be5c70fc0f
-KM_K46_SHA=7b1fe918513046bea51ce078592a25668459310cf6cb15c6682ca996c419d836
+KM_K30_SHA=6578913acb73c6df4a68923fbcc7d50342ab3cc7a7931be86bf15fde9081d3de
+KM_K46_SHA=8f2fb48a1ecc653d1ceea8e46b5ef1f1d984accdbaa134ac41ef640be97bfde5
 KM_K30_DEPS=
 KM_K46_DEPS=
 

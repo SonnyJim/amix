@@ -152,7 +152,13 @@ address the last refusal named, `z3660_fixed_mode` the mode in force and
 `board`: `0` auto (every check); `1` force (check a skipped, b to e still
 apply: for a machine whose Kickstart carries no tag, such as an A3000 on a
 2.0 Kickstart); `-1` never. Set it in `/etc/conf/modreg.local.d/z3660scsi`
-(`param fixed=1`), then `kbootset build && kbootset commit`.
+(`param fixed=1`), then `kbootset build && kbootset commit`.  z3660eth and
+zz9kbus include the same gate with `ZFW_NOPARAM`: no parameter, the gate in
+full, and their machine refusal names none.  A boot generation holds at most
+32 param records (a boot2 limit, `AXM_MAXPARAM`), and the full 1.1 module set
+declares 30 on k30 and 29 on k46; `fixed` in all three would leave k30 with
+no generation kbootset can build (measured: "the modules' parameters are
+over the manifest's limits").  With z3660scsi's alone: 31 and 30.
 
 **Limits.**
 
