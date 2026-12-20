@@ -25,15 +25,19 @@
 # the module form (it could never arm there) and two kmem-only diagnostics
 # gone; no change in what the driver does.  Built in amix-toolchain:dist at
 # amix b566cb4 (gcc-cross-amix 33ebadc).
+# 1.0.0-14 (2026-12-20): module 1.0.0-8, the fixed window probed only past
+# the gate z3660scsi and zz9kbus share (no write; an A3000 or A4000, no
+# memory, no other board and no mirror there) in place of the AGA test and
+# the bprobe; param fixed (amix issue 19).
 
 KM_NAME=z3660eth
 KM_SHORT=zeth
 KM_REPO=kernel/drivers/z3660eth
-KM_VERSION=1.0.0-7
-KM_PKG_VERSION=1.0.0-13
+KM_VERSION=1.0.0-8
+KM_PKG_VERSION=1.0.0-14
 
-KM_K30_SHA=7fb5a3e0ea41c0c2b5c7f24a37ce10ea7b90c7d9446334cf4a4fc1405d928840
-KM_K46_SHA=92d67894488ccb5576efabdd40f50ddd28189fdbe25e5722ecc4a45821e29b27
+KM_K30_SHA=1bbf1cd4f78fec8b9859133b7bb9f807d5f7b49a3971dcbd9f1954be5c70fc0f
+KM_K46_SHA=7b1fe918513046bea51ce078592a25668459310cf6cb15c6682ca996c419d836
 KM_K30_DEPS=
 KM_K46_DEPS=
 
@@ -47,4 +51,4 @@ kernel/drivers/z3660eth/NOTICE f7c22823715ccb1c30e4d8ae35e18051275cd79ef545bbc7c
 KM_FILES_COMMON="\
 /etc/inet/link.d/z3660eth kernel/drivers/z3660eth/link.d/z3660eth 0d2586e039aecf82860436186bef761a057e05887477706df1674bfb21c143c7 0444"
 
-KM_SOURCE_EPOCH=1793491200	# 2026-11-01 00:00 UTC
+KM_SOURCE_EPOCH=1797724800	# 2026-12-20 00:00 UTC
