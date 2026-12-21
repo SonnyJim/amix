@@ -41,18 +41,21 @@ stage() {
 	# Remove the libtool metadata wrapper; retain libgmp.a.
 	rm -f "$b/lib/libgmp.la" || return 1
 
-	# Upstream documentation and both available licence texts.
+	# Upstream documentation and the licence texts.  The LGPLv3 is a set of
+	# permissions added to the GPLv3, so both go in; COPYING.LESSERv3 is
+	# 16 bytes, over the s5 limit of 14.
 	mkdir -p "$b/doc/gmp" || return 1
-	cp COPYING.LESSERv3 "$b/doc/gmp/COPYING" || return 1
-	cp COPYINGv2 "$b/doc/gmp/COPYING2" || return 1
+	cp COPYING.LESSERv3 "$b/doc/gmp/COPYING.LGPLv3" || return 1
+	cp COPYINGv2 COPYINGv3 "$b/doc/gmp/" || return 1
 	cp README NEWS "$b/doc/gmp/" || return 1
 
 	# Verify the required payload.
 	for f in \
 		"$b/include/gmp.h" \
 		"$b/lib/libgmp.a" \
-		"$b/doc/gmp/COPYING" \
-		"$b/doc/gmp/COPYING2"
+		"$b/doc/gmp/COPYING.LGPLv3" \
+		"$b/doc/gmp/COPYINGv2" \
+		"$b/doc/gmp/COPYINGv3"
 	do
 		[ -f "$f" ] || {
 			echo "[FAIL] GMP staged file missing: $f" >&2

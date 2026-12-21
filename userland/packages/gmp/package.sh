@@ -12,7 +12,7 @@ CATEGORY=library
 SET=extra
 
 LICENSE="LGPL-3.0-or-later OR GPL-2.0-or-later"
-LICENSE_TEXT=/opt/amix/doc/gmp/COPYING
+LICENSE_TEXT="/opt/amix/doc/gmp/COPYING.LGPLv3 /opt/amix/doc/gmp/COPYINGv3 /opt/amix/doc/gmp/COPYINGv2"
 
 URL=https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
 SHA256=a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898

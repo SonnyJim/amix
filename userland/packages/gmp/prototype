@@ -17,7 +17,8 @@ f none /opt/amix/lib/libgmp.a 0644 root bin
 # Upstream documentation and licence texts.
 d none /opt/amix/doc 0755 root sys
 d none /opt/amix/doc/gmp 0755 root sys
-f none /opt/amix/doc/gmp/COPYING 0644 root bin
-f none /opt/amix/doc/gmp/COPYING2 0644 root bin
+f none /opt/amix/doc/gmp/COPYING.LGPLv3 0644 root bin
+f none /opt/amix/doc/gmp/COPYINGv2 0644 root bin
+f none /opt/amix/doc/gmp/COPYINGv3 0644 root bin
 f none /opt/amix/doc/gmp/NEWS 0644 root bin
 f none /opt/amix/doc/gmp/README 0644 root bin
