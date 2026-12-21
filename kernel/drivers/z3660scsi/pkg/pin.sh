@@ -29,9 +29,12 @@
 # fault knob only with -DZ3660_DIAG; the empty units on one console line.
 # 1.0.0-9 (2026-11-06): the module's 1.0.0-6, a READ/WRITE whose 32-bit
 # LBA range wraps past zero is refused.
-# 1.0.0-10 (2026-12-20): the module's 1.0.0-7, the fixed window's gate
-# writes nothing and refuses a machine not identified as an A3000 or A4000,
-# another board or a mirror of memory there; param fixed (amix issue 19).
+# 1.0.0-10 (2026-12-21): the module's 1.0.0-7, the fixed window's gate
+# writes nothing and leaves the window alone on a machine not identified as
+# an A3000 or A4000, with another board or a mirror of memory there, one
+# informational console line saying which; param fixed, which
+# modreg.local.d/z3660-window sets for z3660scsi and z3660eth together;
+# needs kbootset 1.1.0.261221-52 (amix issue 19).
 
 KM_NAME=z3660scsi
 KM_SHORT=zscsi
@@ -39,8 +42,8 @@ KM_REPO=kernel/drivers/z3660scsi
 KM_VERSION=1.0.0-7
 KM_PKG_VERSION=1.0.0-10
 
-KM_K30_SHA=8b0967cd7b672cdc05c05b049e89f6f90cc733e82fc1c21f38444fda10452626
-KM_K46_SHA=b69bf747f705c7c5c6b95b2c86eb82938f72ed22873c9e3c4ee1cfe76664a0c3
+KM_K30_SHA=19741785605cf32e97badadbba23b79a77606112ab4ec0051b9f3c02d95f1a61
+KM_K46_SHA=14f388a27b96b9c3d58796f0b60fafdca7c1c475ffb231ad6aa694c9fe6baf42
 KM_K30_DEPS=
 KM_K46_DEPS=
 
@@ -50,4 +53,4 @@ KM_LICENCES="\
 kernel/drivers/z3660scsi/LICENSE 20e6022dcc8109f79734098db83e2e3d22b72b342a628da822d4fbec44af74b4
 kernel/drivers/z3660scsi/NOTICE 54f12c73d44fbb45c3e6da53006b58463633711add15f9ba4ea162d91c459cc2"
 
-KM_SOURCE_EPOCH=1797724800	# 2026-12-20 00:00 UTC
+KM_SOURCE_EPOCH=1797811200	# 2026-12-21 00:00 UTC
