@@ -29,6 +29,16 @@ configure_args() {
 	echo "--disable-cxx"
 }
 
+post_build() {
+	# the on-box check, linked as a program that uses the package links
+	echo "$CC $AMIX_CFLAGS -I. -o gmp-test $HERE/tests/gmp-test.c .libs/libgmp.a" >> "$BUILD/make.log"
+	$CC $AMIX_CFLAGS -I. -o gmp-test "$HERE/tests/gmp-test.c" .libs/libgmp.a >> "$BUILD/make.log" 2>&1 || {
+		tail -20 "$BUILD/make.log" >&2
+		echo "[FAIL] gmp-test did not link" >&2
+		return 1
+	}
+}
+
 stage() {
 	b="$DEST$PREFIX"
 
@@ -51,6 +61,13 @@ stage() {
 	cp COPYINGv2 COPYINGv3 "$b/doc/gmp/" || return 1
 	cp README NEWS "$b/doc/gmp/" || return 1
 
+	cp "$HERE/../LICENSE" "$b/doc/gmp/LICENSE.amix" || return 1	# our files in this package: MIT
+
+	# The on-box check.
+	mkdir -p "$b/bin" || return 1
+	cp gmp-test "$b/bin/gmp-test" || return 1
+	chmod 0755 "$b/bin/gmp-test" || return 1
+
 	# Verify the required payload.
 	for f in \
 		"$b/include/gmp.h" \
@@ -69,4 +86,10 @@ stage() {
 		"$b/include/gmp.h" \
 		"$b/lib/libgmp.a" \
 		"$b/doc/gmp/"* || return 1
+
+	# man pages: upstream has only a Texinfo manual
+	. "$HERE/../tools/manpages.sh"
+	amix_man "$HERE/man/gmp.3" 3
+	amix_man "$HERE/man/gmp-test.1" 1
+	amix_man_whatis
 }

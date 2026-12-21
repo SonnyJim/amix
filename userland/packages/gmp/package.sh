@@ -6,7 +6,7 @@ VERSION=6.3.0
 PKGREV=1
 
 SUMMARY="GNU MP arbitrary-precision arithmetic library"
-DESC="GNU MP static multiprecision arithmetic library and development header for AMIX."
+DESC="GNU MP static multiprecision arithmetic library and development header for AMIX, with /opt/amix/bin/gmp-test, a check of the installed library."
 
 CATEGORY=library
 SET=extra
