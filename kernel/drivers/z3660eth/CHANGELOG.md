@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-21 — module 1.0.0-8, packages 1.0.0-14: the fixed window behind the same gate as z3660scsi (bc23599e, 9c3482c2, f4c5c964)
+
+The fixed window 0x10000000 is touched only past the gate shared with z3660scsi (the machine is an A3000 or A4000; no boot memory, other board, bus error or mirror of memory there), which replaces the AGA test and bprobe; before, the probe wrote to the window on any AGA machine (amix issue 19). The module declares `param fixed:int:0:-1:1` with z3660scsi's meaning, set for both in /etc/conf/modreg.local.d/z3660-window. On a machine without the card the line reads `zen: no Z3660 expected ...; 0x10000000 left alone`. The packages need kbootset 1.1.0.261221-52.
+
 ## 2026-11-11 — BUILD.md links the grimoire at amigaux/grimoire (985e3f07)
 
 The grimoire moved to github.com/amigaux/grimoire; its site is https://grimoire.amigaux.org.

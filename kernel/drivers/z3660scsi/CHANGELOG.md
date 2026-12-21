@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-21 — module 1.0.0-7, packages 1.0.0-10: the fixed window is probed only on an A3000 or A4000 (487b82a4, 19a20f7b, 9c3482c2, f4c5c964)
+
+The probe of the fixed window 0x10000000 wrote a signature there before knowing a Z3660 answers; on an A1200 with a TF1260 the address mirrors the card's memory and the writes landed in kernel code (Illegal Instruction panic at boot, amix issue 19). A gate that writes nothing now runs first: the machine must be an A3000, A3000T, A4000 or A4000T by its Kickstart and chipset, and boot memory, another AutoConfig board, a bus error or a mirror of memory at the window each leave it alone. One informational line says why, e.g. `z3660: no Z3660 expected on an A600/A1200-class machine; 0x10000000 left alone (fixed=1 probes it)`; nothing is printed when the gate passes. `param fixed` (0 auto, 1 probe without the machine check, -1 never) is set for both Z3660 modules in /etc/conf/modreg.local.d/z3660-window. The AutoConfig path is unchanged. The packages need kbootset 1.1.0.261221-52. Tested in emulation on both lines and, as a beta, on a real TF1260 and an A4000T.
+
 ## 2026-11-06 — module 1.0.0-6, packages 1.0.0-9 (78bf011, f740a20)
 
 A READ/WRITE whose 32-bit LBA plus count wraps past zero is refused like any other past the end (it reached the firmware as LBA 0xFFFFFFFF). test/host check-m68k runs the harness as m68k under qemu-m68k, where the wrap is real (4 failures before, 234/0 after; host 234/0, DIAG 264/0, module 46/0). Objects k30 152e1d8e, k46 751d52a5; zscsi30 7a93488e, zscsi46 32b435a2.
