@@ -281,7 +281,7 @@ static void test_gate_load()
 	r = load_cell3( (unsigned short)0x2300, (char *)0, k_a1200, 3);
 	CHECK( r == ENXIO_ && sr_calls == 0 && mock_trips == 0 && mock_bprobe_calls == 0
 	       && z3660_fixed_machine == 1 && z3660_fixed_model == 1200 && count_lines( cap, "\n") == 1
-	       && strstr( cap, "(card.resource); fixed=1 skips this check") != 0,
+	       && strstr( cap, "z3660: no Z3660 expected on an A600/A1200-class machine; 0x10000000 left alone (fixed=1 probes it)\n") != 0,
 	       "A1200 Kickstart (card.resource), AGA: ENXIO, one line, no probe, no mailbox access");
 	r = load_cell3( (unsigned short)0x2300, "fixed=1", k_a1200, 3);
 	CHECK( r == 0 && sr_calls == 1 && sr_base == (char *)0x10000000UL && z3660_fixed_mode == 1
@@ -305,7 +305,7 @@ static void test_gate_load()
 	sr_calls = 0;
 	cap_begin(); r = z3660scsi_load( (char *)0); cap_end();
 	CHECK( r == ENXIO_ && sr_calls == 0 && mock_trips == 0 && mock_bprobe_calls == 0 && z3660_fixed_board == 1
-	       && strstr( cap, "board 202:54 at 0x10000000 lies in it") != 0,
+	       && strstr( cap, "z3660: 0x10000000 left alone: board 202:54 at 0x10000000 lies there") != 0,
 	       "another Zorro III board listed at 0x10000000: ENXIO, one line (z3660_fixed_board), no access");
 	r = load_cell( 0x40000000UL, (unsigned short)0x2000, MOCK_BUS_BOARD);
 	CHECK( r == 0 && sr_calls == 1 && z3660_fixed_ok == 0 && z3660_fixed_machine == 0 && mock_bprobe_calls == 0,
@@ -317,7 +317,7 @@ static void test_gate_load()
 	sr_calls = 0;
 	cap_begin(); r = z3660scsi_load( "fixed=1"); cap_end();
 	CHECK( r == ENXIO_ && sr_calls == 0 && mock_trips == 0 && z3660_fixed_mirror == 1
-	       && strstr( cap, "it mirrors memory at 0x8000000") != 0,
+	       && strstr( cap, "z3660: 0x10000000 left alone: it mirrors memory at 0x8000000") != 0,
 	       "issue 19 with fixed=1 (the window mirrors 0x08000000): ENXIO, one line (z3660_fixed_mirror), no mailbox access");
 }
 
@@ -333,7 +333,7 @@ int main()
 	r = load_cell( 0UL, (unsigned short)0x2000, MOCK_BUS_BOARD);	/* ECS */
 	CHECK( r == ENXIO_ && sr_calls == 0 && mock_trips == 0 && z3660_fixed_machine == 1
 	       && count_lines( cap, "\n") == 1
-	       && strstr( cap, "z3660: fixed window 0x10000000 refused: an A4000 Kickstart without the AGA chipset") != 0,
+	       && strstr( cap, "z3660: no Z3660 expected: an A4000 Kickstart without the AGA chipset; 0x10000000 left alone (fixed=1 probes it)") != 0,
 	       "A4000 Kickstart on ECS, no ConfigDev: ENXIO, one line (machine), nothing registered, no mailbox access");
 
 	r = load_cell( 0UL, (unsigned short)0x2300, MOCK_BUS_ZERO);	/* AGA, open bus */
@@ -351,14 +351,14 @@ int main()
 	r = load_cell2( 0UL, (unsigned short)0x2300, MOCK_BUS_BOARD, 1, 0UL, 0UL);
 	CHECK( r == ENXIO_ && sr_calls == 0 && z3660_present == 0 && z3660_fixed_berr == 1
 	       && mock_trips == 0 && mock_bprobe_calls == 1 && mock_bprobe_addr == 0x10002024UL
-	       && count_lines( cap, "\n") == 1 && strstr( cap, "took a bus error") != 0,
+	       && count_lines( cap, "\n") == 1 && strstr( cap, "z3660: no Z3660 at 0x10000000 (a read at 0x10002024 took a bus error)") != 0,
 	       "AGA, the fixed window's probe read faults: ENXIO, one line (z3660_fixed_berr), no mailbox access");
 
 	r = load_cell2( 0UL, (unsigned short)0x2300, MOCK_BUS_BOARD, 0,
 	    0x08000000UL, 0x18000000UL);
 	CHECK( r == ENXIO_ && sr_calls == 0 && z3660_present == 0 && z3660_fixed_ram == 1
 	       && mock_trips == 0 && mock_bprobe_calls == 0 && count_lines( cap, "\n") == 1
-	       && strstr( cap, "memory 0x8000000-0x18000000 lies in it") != 0,
+	       && strstr( cap, "z3660: 0x10000000 left alone: memory 0x8000000-0x18000000 lies there") != 0,
 	       "AGA, boot memory over the fixed window: ENXIO, one line (z3660_fixed_ram), zero accesses");
 
 	test_gate_load();

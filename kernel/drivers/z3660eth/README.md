@@ -118,8 +118,8 @@ from the module registry (`kbootset major z3660eth`). The file formats are in
   NOTES.md
   "Module form".
 - `src/z3660gate.c` — the module form's fixed-window gate, one text with
-  `kernel/drivers/z3660scsi` and `kernel/modules/zz9kbus`; `test/` its host test,
-  model machine and pins (`test/gate.sh`).
+  `kernel/drivers/z3660scsi`; `test/` its host test, model machine and pins
+  (`test/gate.sh`).
 - `driver.conf` — the `net` stanza consumed by `amix-build`.
 - `link.d/z3660eth` — the driver's `/etc/inet/link.d` entry (link.d(4)), shipped
   by the package for `ifup`.
@@ -141,12 +141,13 @@ from the module registry (`kbootset major z3660eth`). The file formats are in
 Discovery mirrors `z3660.c`: `autocon(0x144B0001)`, else the fixed combo base
 `0x10000000` — in the static driver on AGA only, first touched by one `bprobe` byte
 read (a bus error there is absence, not a panic); in the module only past the gate of
-`src/z3660gate.c`, the same text as z3660scsi's and zz9kbus's, which writes nothing and
-refuses a machine not identified as an A3000 or A4000, boot memory or another board over
-the window, a bus error, or a mirror of memory there (always in full: z3660eth has no
-`fixed` parameter as z3660scsi has, since a boot generation holds 32 param records and
-the 1.1 set declares 30 on k30; amix issue 19; the gate and its limits:
-`kernel/drivers/z3660scsi/module/README.md`) — then verified via the firmware MAC register: MAC_HI must hold
+`src/z3660gate.c`, the same text as z3660scsi's, which writes nothing and leaves the
+window alone on a machine not identified as an A3000 or A4000, with boot memory or
+another board over it, a bus error, or a mirror of memory there, with one `zen:` console
+line saying which (amix issue 19; the gate and its limits:
+`kernel/drivers/z3660scsi/module/README.md`). The parameter `fixed` is z3660scsi's: 0
+auto, 1 skips the machine check, -1 never probes; `param fixed=` in
+`/etc/conf/modreg.local.d/z3660-window` sets it for both modules at once — then verified via the firmware MAC register: MAC_HI must hold
 bytes 0–1 in its low half, nothing above, unicast, so no open-bus pattern passes. When the whole window
 lies below `VSECT1` (`0x40000000`) the physical base is used as the kernel VA
 directly — AMIX's section‑0 early‑termination identity map, no `sptalloc`; only a

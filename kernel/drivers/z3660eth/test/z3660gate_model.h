@@ -6,7 +6,7 @@
  * has no write path, and the model has none either.
  *
  * The same file, byte for byte, is beside each copy of z3660gate.c's tests
- * (kernel/drivers/z3660scsi, kernel/drivers/z3660eth, kernel/modules/zz9kbus).
+ * (kernel/drivers/z3660scsi, kernel/drivers/z3660eth).
  * MIT licence, see LICENSE in the directory that holds this copy.
  */
 #ifndef Z3660GATE_MODEL_H

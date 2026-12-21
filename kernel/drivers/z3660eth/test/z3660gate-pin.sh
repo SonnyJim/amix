@@ -1,9 +1,9 @@
 #!/bin/sh
 # z3660gate-pin.sh FILE... -- each file's sha256 against the line of its name
 # in z3660gate.sha256 (beside this script).  The fixed-window gate and its
-# three test files are one text in kernel/drivers/z3660scsi,
-# kernel/drivers/z3660eth and kernel/modules/zz9kbus: a change is made in all
-# three copies and in the three pin files, which are the same file too.
+# three test files are one text in kernel/drivers/z3660scsi and
+# kernel/drivers/z3660eth: a change is made in both copies and in both pin
+# files, which are the same file too.
 # MIT licence, see LICENSE in the directory that holds this copy.
 pins=$(dirname "$0")/z3660gate.sha256
 rc=0

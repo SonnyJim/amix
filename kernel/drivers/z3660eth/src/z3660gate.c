@@ -2,10 +2,10 @@
  * z3660gate.c -- the gate before the Z3660's fixed window, one text for every
  * module that may look for the Z3660 there.
  *
- * The same file, byte for byte, is in kernel/drivers/z3660scsi/src,
- * kernel/drivers/z3660eth/src and kernel/modules/zz9kbus/src.  Each of those
- * directories pins its sha256 in its tests (the same value in all three), so
- * a change here is made in all three copies at once.
+ * The same file, byte for byte, is in kernel/drivers/z3660scsi/src and
+ * kernel/drivers/z3660eth/src.  Each of those directories pins its sha256 in
+ * its tests (the same value in both), so a change here is made in both
+ * copies at once.
  *
  * WHY.  With the Z3660 set to autoconfig_rtg NO, its combined window (the
  * RTG registers, the piscsi mailbox at +0x2000, the ethernet registers, the
@@ -22,7 +22,8 @@
  * far above base the module reaches.  The gate makes no write of any kind.
  * It answers 0 (go on: the module's own identification, such as z3660scsi's
  * signature, follows) or ENXIO (no access beyond what the gate itself read,
- * and one console line says why).  In this order:
+ * and one console line says why: information, as a machine without a Z3660
+ * is the usual case, not an error).  In this order:
  *
  *   0. fixed=-1: refused before anything is read.
  *   a. the machine is identified, read-only and positively, as an A3000,
@@ -60,23 +61,20 @@
  * Each refusal has its own counter, readable with kmem by name; see the
  * declarations below.  The module's `fixed` parameter (C3-1 int, the
  * Master's `$param fixed:int:0:-1:1`): 0 auto (all checks), 1 force (check
- * a skipped, b to e still apply), -1 never.  Only z3660scsi declares it.  A
- * boot generation holds at most 32 param records (AXM_MAXPARAM, a boot2
- * limit), and the full 1.1 module set already declares 30 on k30 and 29 on
- * k46: one more each in z3660eth and zz9kbus would leave k30 with no boot
- * generation at all.  Those two define ZFW_NOPARAM: no ZFW(param), the mode
- * stays 0 (auto), and the machine refusal names no parameter.
+ * a skipped, b to e still apply), -1 never.  Both modules declare it, and
+ * kbootset sets both from the one line `param fixed=<v>` in
+ * /etc/conf/modreg.local.d/z3660-window, a module's own modreg.local.d file
+ * winning (kernel/dlm C3-5 section 2).  With no `fixed=` in the parameter
+ * string the mode is 0.
  *
  * THE INCLUDING MODULE defines, before the #include:
  *   ZFW(n)    the name of the gate's item n, `<prefix>_fixed_ ## n` (the
  *             kernel build's cpp is -traditional and pastes with an empty
  *             comment between the two instead; __STDC__ tells them apart)
  *   ZFW_TAG   the module's console tag, a string
- * and has ENXIO and printf declared.  Without ZFW_NOPARAM it calls
- * ZFW(param)(params) in _load before the gate; every includer calls
- * ZFW(gate)(base, span) once.  The window and every
- * address read lie in the
- * low 1 GB, which both kernel lines map one to one (phystokv(p) == p), so
+ * and has ENXIO and printf declared.  It calls ZFW(param)(params) in _load
+ * before the gate, and ZFW(gate)(base, span) once.  The window and every
+ * address read lie in the low 1 GB, which both kernel lines map one to one (phystokv(p) == p), so
  * the gate reads physical addresses directly; memory above 0x40000000 is
  * not read.  Under ZFW_HOOKS (the host tests) the includer supplies the
  * access macros instead: ZFW_R8, ZFW_R16, ZFW_R32 (a read at an address),
@@ -134,11 +132,6 @@ long		ZFW(model);	/* check a: 3000, 4000, 1200 (card.resource), 0  */
 unsigned long	ZFW(tags);	/* resident tags the ROM walk found              */
 unsigned long	ZFW(at);	/* the address the last refusal named            */
 
-#ifdef	ZFW_NOPARAM
-#define	ZFW_HINT	""
-#else
-#define	ZFW_HINT	"; fixed=1 skips this check"
-
 /* the `fixed` parameter: C3-1's int form, decimal with an optional '-' */
 void
 ZFW(param)( params)
@@ -186,7 +179,6 @@ char	*params;
 	}
 	ZFW(mode) = v;
 }
-#endif
 
 /* the NUL-terminated string at ROM address a is s (read inside the ROM only) */
 static int
@@ -241,7 +233,8 @@ ZFW(kick)()
 	return k;
 }
 
-/* check a: 0 = an A3000 or A4000, else the reason it is not */
+/* check a: 0 = an A3000 or A4000, else what the machine is, as the
+ * console line's "no Z3660 expected..." goes on */
 static char *
 ZFW(machine_why)()
 {
@@ -252,7 +245,7 @@ ZFW(machine_why)()
 	ZFW(model) = 0;
 	if (k & ZFW_K_CARD) {
 		ZFW(model) = 1200;
-		return "its Kickstart is of the A600/A1200 class (card.resource)";
+		return " on an A600/A1200-class machine";
 	}
 	if ((k & ZFW_K_A4000) && (id & 0x0F) >= 2) {
 		ZFW(model) = 4000;
@@ -263,10 +256,10 @@ ZFW(machine_why)()
 		return 0;
 	}
 	if (k & ZFW_K_A4000)
-		return "an A4000 Kickstart without the AGA chipset";
+		return ": an A4000 Kickstart without the AGA chipset";
 	if (k & ZFW_K_A3000)
-		return "an A3000 Kickstart without the ECS chipset";
-	return "the machine is not identified as an A3000 or A4000";
+		return ": an A3000 Kickstart without the ECS chipset";
+	return " on a machine not identified as an A3000 or A4000";
 }
 
 /* the 16 longs at a hold at least three different values */
@@ -405,14 +398,13 @@ unsigned long	b, span;
 	t = b + span;
 	if (ZFW(mode) < 0) {
 		ZFW(never)++;
-		printf( "%s: fixed window 0x%x not probed (fixed=-1)\n", ZFW_TAG,
-			(unsigned int)b);
+		printf( "%s: 0x%x left alone (fixed=-1)\n", ZFW_TAG, (unsigned int)b);
 		return ENXIO;
 	}
 	if (ZFW(mode) == 0 && (why = ZFW(machine_why)()) != 0) {
 		ZFW(machine)++;
-		printf( "%s: fixed window 0x%x refused: %s%s\n",
-			ZFW_TAG, (unsigned int)b, why, ZFW_HINT);
+		printf( "%s: no Z3660 expected%s; 0x%x left alone (fixed=1 probes it)\n",
+			ZFW_TAG, why, (unsigned int)b);
 		return ENXIO;
 	}
 	for (i = 0; i < 16; i++) {
@@ -421,7 +413,7 @@ unsigned long	b, span;
 		if (lo < hi && lo < t && hi > b) {
 			ZFW(ram)++;
 			ZFW(at) = lo;
-			printf( "%s: fixed window 0x%x refused: memory 0x%x-0x%x lies in it\n",
+			printf( "%s: 0x%x left alone: memory 0x%x-0x%x lies there\n",
 				ZFW_TAG, (unsigned int)b, (unsigned int)lo, (unsigned int)hi);
 			return ENXIO;
 		}
@@ -436,7 +428,7 @@ unsigned long	b, span;
 		if (a < t && a + (s ? s : 1) > b) {
 			ZFW(board)++;
 			ZFW(at) = a;
-			printf( "%s: fixed window 0x%x refused: board %x:%x at 0x%x lies in it\n",
+			printf( "%s: 0x%x left alone: board %x:%x at 0x%x lies there\n",
 				ZFW_TAG, (unsigned int)b, mfr, prod, (unsigned int)a);
 			return ENXIO;
 		}
@@ -444,13 +436,13 @@ unsigned long	b, span;
 	if (ZFW_PROBE( b + ZFW_PROBE_OFF)) {
 		ZFW(berr)++;
 		ZFW(at) = b + ZFW_PROBE_OFF;
-		printf( "%s: fixed window 0x%x refused: a read at 0x%x took a bus error\n",
+		printf( "%s: no Z3660 at 0x%x (a read at 0x%x took a bus error)\n",
 			ZFW_TAG, (unsigned int)b, (unsigned int)(b + ZFW_PROBE_OFF));
 		return ENXIO;
 	}
 	if (ZFW(mirror_at)( b)) {
 		ZFW(mirror)++;
-		printf( "%s: fixed window 0x%x refused: it mirrors memory at 0x%x\n",
+		printf( "%s: 0x%x left alone: it mirrors memory at 0x%x\n",
 			ZFW_TAG, (unsigned int)b, (unsigned int)ZFW(at));
 		return ENXIO;
 	}

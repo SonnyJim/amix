@@ -41,7 +41,7 @@ compile is not that object; its pin (`b43e36e7…`) is checked by that relink.
 | `_halt` | touches no register: the mailbox is idle between transactions; records `z3660_halted` |
 | Interrupts | none: the piscsi mailbox is synchronous; `root_defer` is not called |
 | DMA | none through the module's memory: the firmware moves data to the caller's buffer as the static driver's requests do |
-| Version | `VERSION` (`1.0.0-7`: the fixed window's gate makes no write and refuses any machine not identified as an A3000 or A4000, another board or a mirror of memory there, and the `fixed` parameter (amix issue 19); `1.0.0-6`: a READ/WRITE whose 32-bit LBA plus count wraps past zero is refused like any other past the end; `1.0.0-5`: the DI-1 diagnostics only with `-DZ3660_DIAG`, the empty units on one console line; `1.0.0-4`: an unmapped unit answers INQUIRY as no device; `1.0.0-3`: the fixed window's gate; `1.0.0-2`: the cache arm), the package version |
+| Version | `VERSION` (`1.0.0-7`: the fixed window's gate makes no write and leaves the window alone on a machine not identified as an A3000 or A4000, with another board or a mirror of memory there, one informational console line saying which, and the `fixed` parameter, which `modreg.local.d/z3660-window` sets for z3660scsi and z3660eth together (amix issue 19); `1.0.0-6`: a READ/WRITE whose 32-bit LBA plus count wraps past zero is refused like any other past the end; `1.0.0-5`: the DI-1 diagnostics only with `-DZ3660_DIAG`, the empty units on one console line; `1.0.0-4`: an unmapped unit answers INQUIRY as no device; `1.0.0-3`: the fixed window's gate; `1.0.0-2`: the cache arm), the package version |
 
 ## What `_load` does in the root pass
 
@@ -130,9 +130,21 @@ address can be empty Zorro III space, another board or memory. On an A1200
 with a TF1260 it mirrors the card's RAM at `0x08000000`, and the module
 1.0.0-6's signature writes landed in the kernel's own code there (amix issue
 19: an Illegal Instruction panic at the first `sh`). The gate is one text
-in three modules (z3660scsi, z3660eth, zz9kbus); it makes **no write** and
-runs these checks in order, each refusal with its own counter (kmem, by
-name) and one console line `z3660: fixed window 0x10000000 refused: …`:
+in two modules (z3660scsi, z3660eth); it makes **no write** and runs these
+checks in order, each refusal with its own counter (kmem, by name) and one
+console line, information rather than an error, since a machine without a
+Z3660 is the usual case:
+
+| Check | Console line (z3660eth's start `zen:`) |
+|---|---|
+| `fixed=-1` | `z3660: 0x10000000 left alone (fixed=-1)` |
+| a | `z3660: no Z3660 expected on an A600/A1200-class machine; 0x10000000 left alone (fixed=1 probes it)`; for the others `…expected on a machine not identified as an A3000 or A4000; …`, `…expected: an A4000 Kickstart without the AGA chipset; …`, `…expected: an A3000 Kickstart without the ECS chipset; …` |
+| b | `z3660: 0x10000000 left alone: memory 0x8000000-0x18000000 lies there` |
+| c | `z3660: 0x10000000 left alone: board 202:54 at 0x10000000 lies there` |
+| d | `z3660: no Z3660 at 0x10000000 (a read at 0x10002024 took a bus error)` |
+| e | `z3660: 0x10000000 left alone: it mirrors memory at 0x8000000` |
+
+No line is printed when the gate passes. The checks:
 
 | Check | Refuses when | Counter |
 |---|---|---|
@@ -148,17 +160,17 @@ mirror check found nothing informative to compare, `z3660_fixed_at` the
 address the last refusal named, `z3660_fixed_mode` the mode in force and
 `z3660_fixed_bad` a `fixed=` value refused.
 
-**The parameter**, `param=fixed:int:0:-1:1`, like the Gayle IDE module's
-`board`: `0` auto (every check); `1` force (check a skipped, b to e still
-apply: for a machine whose Kickstart carries no tag, such as an A3000 on a
-2.0 Kickstart); `-1` never. Set it in `/etc/conf/modreg.local.d/z3660scsi`
-(`param fixed=1`), then `kbootset build && kbootset commit`.  z3660eth and
-zz9kbus include the same gate with `ZFW_NOPARAM`: no parameter, the gate in
-full, and their machine refusal names none.  A boot generation holds at most
-32 param records (a boot2 limit, `AXM_MAXPARAM`), and the full 1.1 module set
-declares 30 on k30 and 29 on k46; `fixed` in all three would leave k30 with
-no generation kbootset can build (measured: "the modules' parameters are
-over the manifest's limits").  With z3660scsi's alone: 31 and 30.
+**The parameter**, `param=fixed:int:0:-1:1` in z3660scsi and z3660eth, like
+the Gayle IDE module's `board`: `0` auto (every check); `1` force (check a
+skipped, b to e still apply: for a machine whose Kickstart carries no tag,
+such as an A3000 on a 2.0 Kickstart, or a Z3660 on another machine); `-1`
+never. One line sets both modules, so the disk and the network go
+together: `param fixed=1` in `/etc/conf/modreg.local.d/z3660-window` (kbootset
+1.1.0.261221-52 or later), then `kbootset build && kbootset commit`. A
+module's own file, `/etc/conf/modreg.local.d/z3660scsi` or `…/z3660eth`,
+overrides it for that module. kbootset writes a `param` record only for a
+value other than 0, the default; a generation holds at most 32 such records
+(kbootset's limit, kernel/dlm spec 40 §3.1).
 
 **Limits.**
 

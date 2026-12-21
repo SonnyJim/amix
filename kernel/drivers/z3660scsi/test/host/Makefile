@@ -28,7 +28,7 @@ BIN       := $(BUILD)/z3660_test
 MOD_OBJS  := $(BUILD)/z3660_mod.o $(BUILD)/mock_piscsi.o $(BUILD)/z3660gate_model.o $(BUILD)/kstubs.o $(BUILD)/z3660_modtest.o
 MOD_BIN   := $(BUILD)/z3660_modtest
 # the fixed-window gate (src/z3660gate.c) alone, on its model machine; the
-# gate and its three test files are the same bytes in z3660eth and zz9kbus,
+# gate and its three test files are the same bytes in z3660eth,
 # pinned in z3660gate.sha256 (the same file there)
 GATE      := ../../src/z3660gate.c
 GATE_BIN  := $(BUILD)/z3660gate_test

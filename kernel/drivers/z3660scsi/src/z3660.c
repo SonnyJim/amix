@@ -23,10 +23,11 @@
  * on the fixed base no signature means no board, and before the signature's
  * first write the fixed window must lie outside the boot's memory regions and
  * answer a read-only bprobe (z3660_fixed_gate()).  The module form replaces the
- * AGA test and that gate with z3660gate.c (the same text in z3660eth and
- * zz9kbus): no write, and the window only on a machine identified as an A3000
- * or A4000, with no memory, no other board and no mirror of memory there
- * (amix issue 19: on an A1200 with a TF1260 the window mirrors the kernel).
+ * AGA test and that gate with z3660gate.c (the same text in z3660eth): no
+ * write, and the window only on a machine identified as an A3000 or A4000
+ * (unless fixed=1), with no memory, no other board and no mirror of memory
+ * there (amix issue 19: on an A1200 with a TF1260 the window mirrors the
+ * kernel).
  *
  * BOTH windows this driver maps are BOARD apertures, not kernel RAM -- including
  * the "bounce buffer", which is the FIRMWARE's own staging area seen through the
@@ -942,7 +943,7 @@ int	leave;
 #ifdef	Z3660SCSI_MODULE
 /*
  * The module form: the fixed base passes z3660gate.c (the same text in
- * z3660eth and zz9kbus) before its first access.  It makes no write: the
+ * z3660eth) before its first access.  It makes no write: the
  * machine identified as an A3000 or A4000 (unless fixed=1), no boot memory
  * region and no other AutoConfig board over the window, a read-only bprobe
  * that does not fault, and the window not a mirror of memory.  0 = go on to

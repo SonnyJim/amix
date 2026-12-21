@@ -60,10 +60,11 @@
  * combo base 0x10000000 -- one bprobe byte read first, so the empty Zorro III
  * space of a box without a Z3660 is a caught bus error and ENXIO -- and verify
  * the firmware MAC register answers.  The module form replaces the AGA test
- * and the bprobe with z3660gate.c, the gate z3660scsi and zz9kbus share: no
- * write, and the window only on a machine identified as an A3000 or A4000,
- * with no memory, no other board and no mirror of memory there (amix issue
- * 19: on an A1200 with a TF1260 the window mirrors the kernel).  On
+ * and the bprobe with z3660gate.c, the gate it shares with z3660scsi: no
+ * write, and the window only on a machine identified as an A3000 or A4000
+ * (unless fixed=1), with no memory, no other board and no mirror of memory
+ * there (amix issue 19: on an A1200 with a TF1260 the window mirrors the
+ * kernel).  On
  * the WinUAE build box (which emulates an a2065, not the Z3660 GEM) detection
  * misses and open() returns ENXIO -- the compile/link/boot/register gate.
  *
@@ -239,12 +240,13 @@ unsigned long z3660eth_int6_n, z3660eth_int2_n;		/* claims, kmem-readable */
 #ifdef Z3660ETH_MODULE
 /*
  * The module form: the fixed base passes z3660gate.c (the same text in
- * z3660scsi and zz9kbus) before any access of z3660eth_map's own.  It makes
- * no write: the machine identified as an A3000 or A4000, no
- * boot memory region and no other AutoConfig board over the window, a
- * read-only bprobe that does not fault, and the window not a mirror of
- * memory.  0 = go on to the MAC reads; ENXIO = refused, one "zen:" console
- * line, the window never written.  The counters are z3660eth_fixed_*.
+ * z3660scsi) before any access of z3660eth_map's own.  It makes no write:
+ * the machine identified as an A3000 or A4000 (unless fixed=1), no boot
+ * memory region and no other AutoConfig board over the window, a read-only
+ * bprobe that does not fault, and the window not a mirror of memory.
+ * 0 = go on to the MAC reads; ENXIO = refused, one "zen:" console line, the
+ * window never written.  The parameter `fixed` (0 auto, 1 force, -1 never)
+ * as z3660scsi's; the counters are z3660eth_fixed_*.
  */
 #ifdef __STDC__
 #define ZFW(n)	z3660eth_fixed_ ## n
@@ -252,7 +254,6 @@ unsigned long z3660eth_int6_n, z3660eth_int2_n;		/* claims, kmem-readable */
 #define ZFW(n)	z3660eth_fixed_/**/n
 #endif
 #define ZFW_TAG	"zen"
-#define ZFW_NOPARAM	/* no `fixed` parameter: the gate in full, always (z3660gate.c) */
 #include "z3660gate.c"
 #endif
 
@@ -2382,6 +2383,7 @@ char *params;
 
     z3660eth_intr = z3660eth_param(params, "intr", 0L);
     z3660eth_intrl2 = z3660eth_param(params, "intrl2", 1L);
+    z3660eth_fixed_param(params);	/* fixed=: the gate's mode (z3660gate.c) */
     if (z3660eth_intr != 0 && z3660eth_intr != 6) {
 	cmn_err(CE_NOTE, "zen: intr=%d is not 0 or 6; polled", (int)z3660eth_intr);
 	z3660eth_intr = 0;

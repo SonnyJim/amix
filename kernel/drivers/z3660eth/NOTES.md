@@ -122,13 +122,14 @@ line: `make -C module` builds `build/<line>/mod.d/z3660eth` through the kit's
 `module/Master` (no `$cpu`: the kit's DEFCPU gives 68030 on k30, 68040 on k46).
 `match=zorro:144b:01,mobo:z3660-window` (C3-6 section 2): kbootset refuses a
 boot module without `match=` (C3-5 section 2, gate 3); `mobo:z3660-window`
-covers the AGA fixed-base fallback, the board without an AutoConfig entry.
+covers the fixed-base fallback, the board without an AutoConfig entry.
 The module form includes the kit's `sys/amixddi.h` for `if_attach` and
 `intr_attach`/`intr_detach`; the static form does not see it. BUILD.md section 9.
 
 **What changes in the module.**
 - `z3660eth_load(params)` does what the first open did: `z3660eth_map(0)`
-  (autocon, then the AGA fixed base, the MAC probe), `ZZ_CONFIG_DISABLE`,
+  (autocon, then the fixed base past the gate of `src/z3660gate.c` with the
+  parameter `fixed`, the MAC probe), `ZZ_CONFIG_DISABLE`,
   and `if_attach(&board->ifstats)` with the name set, last. An error returns
   the map's errno (ENXIO absent, ENOMEM no VA) or if_attach's, with nothing
   armed or attached, after one `zen:` line naming the reason (the probe lines

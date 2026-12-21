@@ -17,7 +17,9 @@
 # 0 = auto: probed only on a machine identified as an A3000 or A4000, with
 # no boot memory and no other board over it, no bus error at its first
 # cell and no mirror of memory there; 1 = force: the machine check skipped,
-# the others kept; -1 = never probed.
+# the others kept; -1 = never probed.  kbootset sets it from
+# /etc/conf/modreg.local.d/z3660-window for z3660scsi and z3660eth at once
+# (kernel/dlm C3-5 section 2).
 $modtype misc
 $class root
 $match zorro:144b:01,mobo:z3660-window

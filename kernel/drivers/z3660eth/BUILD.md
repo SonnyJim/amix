@@ -212,10 +212,10 @@ each kit's headers; the hashes must stay those of the static objects of record
 (NOTES.md "Module form", which lists every change of them). `make -C module
 zs05` checks every object's board register accesses (`module/check-zs05.py`).
 Parameters: `intr` (0 polled, the default; 6 INT6 receive) and `intrl2` (with
-intr=6: 1 drain in a level-2 handler, the default; 0 in the poll tick).  The
-fixed-window gate of `src/z3660gate.c` runs in full and has no parameter here
-(`ZFW_NOPARAM`): z3660scsi's `fixed` is the one switch, as a boot generation
-holds at most 32 param records.
+intr=6: 1 drain in a level-2 handler, the default; 0 in the poll tick) and
+`fixed`, the fixed-window gate's mode as in z3660scsi (0 auto, the default; 1 the
+machine check skipped; -1 the window never probed), which
+`/etc/conf/modreg.local.d/z3660-window` sets for both modules at once.
 
 ## Build notes
 - **Moving files to and from the box.** Over an emulated a2065, FTP push (PUT) has been reliable

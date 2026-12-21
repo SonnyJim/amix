@@ -115,7 +115,7 @@ alone against `z3660gate_model.c`, a model machine: a Kickstart ROM image whose
 resident tags the cell names, the `VPOSR` id, bootinfo's ConfigDevs and
 MemHeaders, a window that is a card, all zero, all ones, a pattern or a mirror
 of listed memory (with blank runs), and counters of every read by place.
-Current run: **64 passed, 0 failed**: the `fixed=` parser; `fixed=-1`; check a
+Current run: **65 passed, 0 failed**: the `fixed=` parser; `fixed=-1`; check a
 over A4000, A4000T, A3000, A1200, A600, A500 and A2000 tag sets and chipsets and
 `fixed=1`; checks b and c (memory and boards over, beside and inside the
 window, the Z3660's own ConfigDev skipped); check d; check e (the issue-19
@@ -123,15 +123,13 @@ TF1260 shape, `mh_Lower` not 64 KB aligned, a 64 MB part, a chip RAM mirror,
 blank and two-value memory, chance zero/ones data); no read at or above 1 GB;
 and in every cell no write anywhere. `z3660_modtest` adds the module's `_load`
 cells over the gate (an A1200 Kickstart refused, `fixed=1`, an A3000 on ECS,
-`fixed=-1`, a bad value, another board, AutoConfig on ECS, a mirror).  z3660eth
-and zz9kbus build the same test with `-DZFW_NOPARAM`, as they include the gate:
-51 cells (the parser's 14 left out, one cell that the machine refusal then
-names no parameter).
+`fixed=-1`, a bad value, another board, AutoConfig on ECS, a mirror), each
+checking its console line in full.  z3660eth runs the same test (`test/gate.sh`).
 `build/z3660gate_test --rom VPOSR FILE...` runs check a over real Kickstart
 images and prints each verdict. The gate and its three test files are one
-text in `kernel/drivers/z3660scsi`, `kernel/drivers/z3660eth` and
-`kernel/modules/zz9kbus`; `z3660gate-pin.sh` checks each copy against
-`z3660gate.sha256`, the same file in all three.
+text in `kernel/drivers/z3660scsi` and `kernel/drivers/z3660eth`;
+`z3660gate-pin.sh` checks each copy against `z3660gate.sha256`, the same file
+in both.
 
 ## Round-trip budget: why register accesses are the unit of cost
 
