@@ -11,9 +11,11 @@ pre_configure() {
 }
 
 configure_args() {
-	# Explicit build triplet for cross-compilation.
-	build_triplet=$(./config.guess) || {
-		echo "[FAIL] GMP config.guess failed" >&2
+	# Explicit build triplet for cross-compilation: the plain one, not
+	# config.guess's, which names the build host's CPU.  The tarball holds
+	# configfsf.guess without its execute bit.
+	build_triplet=$(sh ./configfsf.guess) || {
+		echo "[FAIL] GMP configfsf.guess failed" >&2
 		return 1
 	}
 	echo "--build=$build_triplet"

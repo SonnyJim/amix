@@ -7,7 +7,7 @@
 
  /* Define CC and CFLAGS which were used to build this version of GMP */
 -#define __GMP_CC "@CC@"
-+#define __GMP_CC "m68k-elf-gcc -Dunix -D__unix -D__unix__ -D__svr4__ -DAMIX -D__AMIX -D__AMIX__ -Dm68k -D__m68k"
++#define __GMP_CC "m68k-elf-gcc"
  #define __GMP_CFLAGS "@CFLAGS@"
 
  /* Major version number is the value of __GNU_MP__ too, above. */
