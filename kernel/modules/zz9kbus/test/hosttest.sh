@@ -1,7 +1,5 @@
 #!/bin/sh
-# hosttest.sh -- host test of the zz9kbus registry (include/sys/zz9kbus.h), without a box,
-# its _load (a listed board, or the fixed-window gate on the model machine of
-# z3660gate_model.c), and the gate itself (z3660gate_test.c, pinned in z3660gate.sha256).
+# hosttest.sh -- host test of the zz9kbus registry (include/sys/zz9kbus.h), without a box.
 # The shipped zz9kbus/src/zz9kbus.c is compiled by the host cc with stub headers for the
 # kernel's sys/param.h and sys/moddefs.h; the test includes it, so it sees the table.
 #
@@ -16,7 +14,7 @@ cat > "$tmp/inc/sys/moddefs.h" <<'H'
 #define MOD_MISC_WRAPPER(p, l, u, d) \
 	int (*td_load)(char *) = l; int (*td_unload)(void) = u; char *td_desc = d
 H
-cp "$top/zz9kbus/src/zz9kbus.c" "$top/zz9kbus/src/z3660gate.c" "$tmp/"
+cp "$top/zz9kbus/src/zz9kbus.c" "$tmp/zz9kbus.c"
 
 cat > "$tmp/t.c" <<'C'
 #include <stdio.h>
@@ -24,20 +22,7 @@ cat > "$tmp/t.c" <<'C'
 #include <errno.h>
 #include <sys/types.h>
 #define _KERNEL
-#include "z3660gate_model.h"	/* the fixed-window gate reads the model machine */
 #include "zz9kbus.c"
-
-/* the AutoConfig list: one board id the cell names, 0 = none */
-static unsigned long listed;
-int
-autocon(long pc, int idx, long *bp, long *sp)
-{
-	if (listed == 0 || (unsigned long)pc != listed || idx != 0)
-		return 0;
-	*bp = 0x40000000L;
-	*sp = 0x01000000L;
-	return 1;
-}
 
 static int checks;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); \
@@ -65,43 +50,8 @@ main(void)
 {
 	struct zz9kbus_board a, b, c, bad;
 
-	static char *a4000[] = { "exec.library", "A4000 bonus" };
-	static char *a1200[] = { "exec.library", "card.resource" };
-
 	mk(&a, ZZ9KBUS_ID_Z3660); mk(&b, ZZ9KBUS_ID_ZZ9000_Z3); mk(&c, ZZ9KBUS_ID_ZZ9000_Z2);
-
-	/* _load: a listed board keeps it with no other read; else the fixed-window gate */
-	zm_reset(); zm_kick(a1200, 2);
-	listed = 0x144B0001UL;
-	CHECK(td_load("") == 0 && zm_rd_rom == 0 && zm_rd_vposr == 0 && zm_probe_calls == 0,
-	    "the Z3660 listed (144b:01): loaded, the gate not run");
-	listed = 0x6D6E0003UL;
-	CHECK(td_load("") == 0 && zm_rd_rom == 0, "a ZZ9000 Z2 listed: loaded");
-	listed = 0x6D6E0004UL;
-	CHECK(td_load("") == 0 && zm_rd_rom == 0, "a ZZ9000 Z3 listed: loaded");
-	listed = 0;
-	CHECK(td_load("") == ENXIO && zz9kbus_fixed_machine == 1 && zm_probe_calls == 0 && zm_rd_win == 0,
-	    "nothing listed, an A1200 Kickstart: ENXIO (machine), the window not read");
-	zm_reset(); zm_kick(a4000, 2); zz9kbus_fixed_reset();
-	zm_mem(0, 0x08000000UL, 0x10000000UL);
-	CHECK(td_load("") == 0 && zz9kbus_fixed_ok == 1 && zm_probe_addr == 0x10002024UL,
-	    "nothing listed, an A4000 with a Z3660 at the fixed window: loaded");
-	zm_reset(); zm_kick(a4000, 2); zz9kbus_fixed_reset();
-	zm_mem(0, 0x10000000UL, 0x18000000UL);
-	CHECK(td_load("") == ENXIO && zz9kbus_fixed_ram == 1, "listed RAM in the 128 MB window: ENXIO (ram)");
-	zm_reset(); zm_kick(a4000, 2); zz9kbus_fixed_reset();
-	zm_board(0, 0x0202, 0x54, 0x17000000UL, 0x01000000UL);
-	CHECK(td_load("") == ENXIO && zz9kbus_fixed_board == 1, "a board at 0x17000000, inside the 128 MB: ENXIO (board)");
-	zm_reset(); zm_kick(a4000, 2); zz9kbus_fixed_reset();
-	zm_mem(0, 0x08000000UL, 0x10000000UL);
-	CHECK(td_load("fixed=-1") == 0 && zz9kbus_fixed_never == 0 && zz9kbus_fixed_ok == 1,
-	    "no parameter: a fixed=-1 in the string is not read, the gate runs, loaded");
-	zm_reset(); zm_kick(a1200, 2); zz9kbus_fixed_reset();
-	CHECK(td_load("fixed=1") == ENXIO && zz9kbus_fixed_mode == 0 && zz9kbus_fixed_machine == 1,
-	    "no parameter: a fixed=1 in the string is not read, the A1200 Kickstart refused");
-	zm_reset(); zm_kick(a4000, 2);
-	listed = 0x144B0001UL;
-	CHECK(td_unload() == 0, "unload with no board");
+	CHECK(td_load("") == 0 && td_unload() == 0, "load/unload with no board");
 	CHECK(strcmp(td_desc, "ZZ9000-family board registry") == 0, "desc");
 
 	/* register: units in order, refusals */
@@ -149,19 +99,6 @@ main(void)
 }
 C
 ${HOSTCC:-cc} -std=gnu89 -Wall -Wno-unused-function -I"$tmp/inc" -I"$top/include" -I"$tmp" \
-	-I"$top/zz9kbus/test" -include string.h -o "$tmp/t" "$tmp/t.c" "$top/zz9kbus/test/z3660gate_model.c" \
-	2> "$tmp/cc.log" || { cat "$tmp/cc.log" >&2; exit 1; }
+	-include string.h -o "$tmp/t" "$tmp/t.c" 2> "$tmp/cc.log" || { cat "$tmp/cc.log" >&2; exit 1; }
 [ ! -s "$tmp/cc.log" ] || { cat "$tmp/cc.log" >&2; echo "hosttest: compiler warnings" >&2; exit 1; }
-"$tmp/t" > "$tmp/t.out" || { cat "$tmp/t.out"; exit 1; }
-grep -v '^zz9kbus: fixed window' "$tmp/t.out"
-
-# the fixed-window gate itself (the same text and test as in z3660scsi and z3660eth),
-# built as zz9kbus.c includes it (ZFW_NOPARAM)
-${HOSTCC:-cc} -std=gnu89 -Wall -Wno-unused-function -DZFW_NOPARAM -I"$top/zz9kbus/src" -I"$top/zz9kbus/test" \
-	-o "$tmp/g" "$top/zz9kbus/test/z3660gate_test.c" "$top/zz9kbus/test/z3660gate_model.c" 2> "$tmp/cc.log" \
-	|| { cat "$tmp/cc.log" >&2; exit 1; }
-[ ! -s "$tmp/cc.log" ] || { cat "$tmp/cc.log" >&2; echo "hosttest: compiler warnings" >&2; exit 1; }
-"$tmp/g" > "$tmp/g.out" || { grep -v '^  ok' "$tmp/g.out"; exit 1; }
-tail -1 "$tmp/g.out"
-sh "$top/zz9kbus/test/z3660gate-pin.sh" "$top/zz9kbus/src/z3660gate.c" "$top/zz9kbus/test/z3660gate_model.h" \
-	"$top/zz9kbus/test/z3660gate_model.c" "$top/zz9kbus/test/z3660gate_test.c" "$top/zz9kbus/test/z3660gate-pin.sh"
+"$tmp/t"

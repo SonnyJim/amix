@@ -7,37 +7,12 @@
  *
  * Everything runs in process context (a board driver's _load and _unload, zz9ksvc's
  * _load, open and _unload), never at interrupt level, so the table needs no spl.
- *
- * _load keeps the module only where a board it serves can be: one in the AutoConfig
- * list (the Z3660's zorro:144b:01, a ZZ9000's 6d6e:03 or 6d6e:04), else the Z3660's
- * fixed window 0x10000000 past the gate of z3660gate.c (the same text as in z3660scsi
- * and z3660eth: no write; the machine identified as an A3000 or A4000, no memory, no
- * other board, no bus error and no mirror of memory there), always in full: the module
- * declares no parameter (ZFW_NOPARAM; z3660gate.c says why).  The registry itself
- * touches no board.
  */
 #include <sys/types.h>
 #include <sys/param.h>
 #include <sys/errno.h>
 #include <sys/moddefs.h>
 #include <sys/zz9kbus.h>
-
-extern int autocon();		/* (pc, index, &base, &size): 1 = listed */
-#ifndef ZFW_HOOKS
-extern int printf();
-#endif
-
-#ifdef __STDC__
-#define ZFW(n)	zz9kbus_fixed_ ## n
-#else			/* the kernel build's -traditional cpp */
-#define ZFW(n)	zz9kbus_fixed_/**/n
-#endif
-#define ZFW_TAG	"zz9kbus"
-#define ZFW_NOPARAM	/* no `fixed` parameter: the manifest's param records (z3660gate.c) */
-#include "z3660gate.c"
-
-#define ZZ9KBUS_FIXED	0x10000000UL	/* the Z3660's window without AutoConfig */
-#define ZZ9KBUS_SPAN	0x08000000UL	/* all 128 MB of it */
 
 static struct zz9kbus_board *zz9kbus_tab[ZZ9KBUS_NUNIT];
 
@@ -104,12 +79,7 @@ static int
 zz9kbus_load(params)
 char *params;
 {
-	long b, n;
-
-	if (autocon(0x144B0001, 0, &b, &n) || autocon(0x6D6E0003, 0, &b, &n) ||
-	    autocon(0x6D6E0004, 0, &b, &n))
-		return 0;
-	return zz9kbus_fixed_gate(ZZ9KBUS_FIXED, ZZ9KBUS_SPAN);
+	return 0;
 }
 
 /* unload=never: board drivers keep pointers into the table's boards */
