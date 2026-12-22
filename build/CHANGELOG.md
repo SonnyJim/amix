@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-22 — docs: WHATS-NEW has 1.1.4 and the package updates after it (b0ab0ea1)
+
+docs/WHATS-NEW.md has the 1.1.4 release and each package update after it, 2026-12-01 to 2026-12-17.
+
 ## 2026-12-22 — docs/WHATS-NEW.md: 1.1.5, in preparation (3aa22637)
 
 ## 2026-12-21 — pkgbuild stops when an options hook fails (a1266ca5)
