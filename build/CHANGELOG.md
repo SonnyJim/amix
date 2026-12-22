@@ -1,5 +1,7 @@
 # Changelog
 
+## 2026-12-22 — docs/WHATS-NEW.md: 1.1.5, in preparation (3aa22637)
+
 ## 2026-12-21 — pkgbuild stops when an options hook fails (a1266ca5)
 
 - pkgbuild stops when a recipe's configure_args or make_args hook fails, naming the hook and its exit status. Before, such a build went on with only the options printed so far. No package changes.
