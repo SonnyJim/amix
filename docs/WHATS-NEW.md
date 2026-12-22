@@ -21,6 +21,14 @@ Plans, with no dates; they may change.
 - Fast RAM at or above 1 GiB on the 68030 and 68040/68060, which opens the Blizzard 1230-IV/1240/1260, TF536, TF330 and ACA cards.
 - `crash` and `adb` on the 68040/68060 kernel, as a boot option.
 
+## 1.1.5
+
+In preparation, not released. A point release with new install media and ready installed disk images. Its packages go into the 1.1 repository (`http://pkg.amigaux.org/1.1`), and a 1.1 to 1.1.4 system takes them in place with `apkg`. Release notes: `media/docs/releases/1.1.5.md`.
+
+- An A1200 with a TF1260 starts again: the Z3660 drivers no longer write to the Z3660's fixed memory window before they know a Z3660 is there (`z3660scsi-k30`, `z3660scsi-k46` 1.0.0-10, `z3660eth-k30`, `z3660eth-k46` 1.0.0-14, with `kbootset` 1.1.0.261221-52). One line in `/etc/conf/modreg.local.d/z3660-window` sets the window's probe for both drivers.
+- The 68030 installer starts with the CD drive at any SCSI id of an A3000's own controller, and repair asks for the disc to be taken out before it looks for disks.
+- The media install the packages published since 1.1.4, among them `apkg` 0.3.18.4, `dropbear` 2026.94-12 with `sftp-server` 10.6p2-1, `libsockfix` 1.0-2 and `x11r6.3` 6.3-17.s.
+
 ## Package update, 2026-12-13
 
 Added to the 1.1 repository as packages; no new release or media. A 1.1 to 1.1.4 system takes them with `apkg` from `http://pkg.amigaux.org/1.1`.
