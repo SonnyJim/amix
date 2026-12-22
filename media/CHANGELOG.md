@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — first boot: timed lines around the package-database steps
+
+The first boot prints a timed line (`firstboot: 21:30:18 4c installf core /stand/2.1_unix, removef core /stand/unix`) before each of steps 4b, 4c and 4d, and one when they are done. They are the slow part of a first boot on a small machine: on a 68040 with 8 MiB they took minutes with no line on the console, so a slow boot could not be told from a stalled one.
+
 ## 2026-12-22 — 1.1.5 release notes: gmp and the Tested section; writable ready-image zips (7a0ebcb9, e62bcd0b)
 
 - Release notes: GNU MP 6.3.0-1, and the Tested section from the release-media rows (full installs, the six ready images, the update with apkg from 1.1.4).
