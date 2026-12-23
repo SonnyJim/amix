@@ -102,15 +102,17 @@ else
 fi
 
 # --- Does this filesystem cut names to 14 bytes? -------------------------
-: > "$TMP/abcdefghijklmnop"
-if [ -f "$TMP/abcdefghijklmnQR" ]; then
+# The directory entry itself shows it: s5 stores the first 14 bytes only.
+mkdir "$TMP/probe"
+: > "$TMP/probe/abcdefghijklmnop"
+if ls "$TMP/probe" | grep '^abcdefghijklmn$' > /dev/null 2>&1; then
     S5=yes
     echo "RES note $TMP cuts names to 14 bytes (s5)"
 else
     S5=no
     echo "RES note $TMP keeps long names"
 fi
-rm -f "$TMP/abcdefghijklmnop"
+rm -rf "$TMP/probe"
 
 # --- Real compression, every method olha writes ---------------------------
 # The GPL text and the olha executable are large enough to compress, so the
@@ -157,6 +159,7 @@ fi
 # --- Archives made by other programs --------------------------------------
 # archive:member:sum:blocks  (sum as printed by sum(1))
 GPL=34111:36
+n=0
 for e in a122lh1.lzh:gpl-2:$GPL a122lh4.lzh:gpl-2:$GPL a122lh5.lzh:gpl-2:$GPL \
          a212lh6.lzh:gpl-2:$GPL unix-lh7.lzh:gpl-2:$GPL \
          a122lvl1.lzh:subdir/subdir2/hello.txt:1126:1 \
@@ -171,16 +174,17 @@ for e in a122lh1.lzh:gpl-2:$GPL a122lh4.lzh:gpl-2:$GPL a122lh5.lzh:gpl-2:$GPL \
     A=$1
     F=$2
     WANT="$3 $4"
-    "$OLHA" t "$REFS/$A" > "$TMP/t-$A.log" 2>&1
+    n=`expr $n + 1`
+    "$OLHA" t "$REFS/$A" > "$TMP/t$n.log" 2>&1
     TRC=$?
-    mkdir "$TMP/r-$A"
-    (cd "$TMP/r-$A" && "$OLHA" x "$REFS/$A") > "$TMP/x-$A.log" 2>&1
+    mkdir "$TMP/r$n"
+    (cd "$TMP/r$n" && "$OLHA" x "$REFS/$A") > "$TMP/x$n.log" 2>&1
     XRC=$?
-    GOT=`sumof "$TMP/r-$A/$F"`
+    GOT=`sumof "$TMP/r$n/$F"`
     if [ "$TRC" -eq 0 ] && [ "$XRC" -eq 0 ] && [ "$GOT" = "$WANT" ]; then
         ok "$A: t passes, x gives $F (sum $WANT)"
     else
-        bad "$A: t rc=$TRC, x rc=$XRC, $F sum '$GOT', want '$WANT'"
+        bad "$A: t rc=$TRC, x rc=$XRC, $F sum '$GOT', want '$WANT' (see t$n.log, x$n.log)"
     fi
 done
 
