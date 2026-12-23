@@ -1,11 +1,10 @@
-# AMIX port correctness fixes.
-#
-# Use a fresh temporary stream for the uncompressed fallback. This avoids
-# relying on ftruncate and prevents stale compressed bytes from remaining.
-#
-# Check member-copy seeks and abort deletion when a member cannot be copied,
-# so a partial temporary archive is never renamed over the original archive.
-#
+# Purpose: Store the uncompressed fallback through a new temporary stream,
+# check the member-copy seek, and stop a deletion when a member cannot be
+# copied, so a partial archive never replaces the original.
+# Rationale: the fallback truncated the compressed stream with ftruncate(),
+# which AMIX's <unistd.h> does not declare (libc.a has it); GCC 14 rejects
+# the implicit declaration, and the call's result was not checked.
+
 --- a/src/main.c
 +++ b/src/main.c
 @@ -1,4 +1,9 @@
@@ -31,7 +30,7 @@
 +            FILE *raw = tmpfile();
 +
 +            if (!raw) {
-+                fprintf(stderr, "olha: tmpfile: %s\\n", strerror(errno));
++                fprintf(stderr, "olha: tmpfile: %s\n", strerror(errno));
 +                fclose(src2);
 +                fclose(tmp);
 +                return 1;
@@ -82,7 +81,7 @@
 -            copy_member(old, new_arc, &hdr);
 +            if (copy_member(old, new_arc, &hdr) != 0) {
 +                fprintf(stderr,
-+                        "olha: error copying %s while deleting\\n", hdr.path);
++                        "olha: error copying %s while deleting\n", hdr.path);
 +                errors++;
 +                break;
 +            }
