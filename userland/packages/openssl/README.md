@@ -256,25 +256,49 @@ moves an installed 3.5.10-2 to 3.5.10-2.s.
 Sizes as rolled: `libcrypto.so.3` 3,360,020 bytes, `libssl.so.3` 540,304, `bin/openssl` 737,364,
 `libcrypto.a` 6,790,690, `libssl.a` 868,344; the package 15.3 MB (the static variant 13.8 MB).
 
-### A program that links OpenSSL
+### Linking against the shared libraries
 
-A recipe whose program links OpenSSL builds its own shared variant against this one:
+A program that links OpenSSL builds its own shared variant against this one. Its recipe needs,
+in `package.sh`, beside its own values:
 
-- `package.sh`: `BUILD_DEPENDS="openssl"` (the harness gives the shared variant's build tree to
-  a shared build, `$(dep_tree openssl)`), `SHARED_PKGREV=<n>.s`, a `prototype.shared`, and
-  `SHARED_DEPENDS` naming `openssl>=3.5.10-2.s` and `amixrt>=1.0-5` beside its own (and
-  `ca-cert` if it verifies servers).
-- Headers: `-I$(dep_tree openssl)/dest/opt/amix/include`.
-- Linking: `-L<dir> -Wl,-rpath,/opt/amix/lib -lssl -lcrypto -lsocket -lnsl`, where `<dir>` holds
-  links to the staged `libssl.so.3` and `libcrypto.so.3` under the names `libssl.so` and
-  `libcrypto.so`: the staged `lib*.so` links name the box's absolute path, which the build host
-  lacks, and `ld` would then take the `.a` without a word. Until the harness has a helper for
-  this, the recipe makes the directory itself (as Motif and CDE do). No `-rpath-link` with a
-  build path: some programs record their link line.
+```sh
+BUILD_DEPENDS="openssl"
+SHARED_PKGREV=1.s                     # with a prototype.shared
+SHARED_DEPENDS="openssl>=3.5.10-2.s amixrt>=1.0-5 ca-cert"   # ca-cert if it verifies servers
+```
+
+and, in `build.sh` for `VARIANT=shared`, these two lines before the program is configured:
+
+```sh
+amix_dep_shlibs openssl /opt/amix/lib/libcrypto.so.3 /opt/amix/lib/libssl.so.3
+export LDFLAGS="$AMIX_DEPLIBS_LDFLAGS $LDFLAGS $AMIX_DEPLIBS_RPATH"
+```
+
+with the headers from `-I$(dep_tree openssl)/dest/opt/amix/include` and the libraries as
+`-lssl -lcrypto -lsocket -lnsl`.
+
+- `amix_dep_shlibs` (`build/pkg/README.md`, *Linking a dependency's shared library*) makes a link
+  directory with `libcrypto.so.3`, `libssl.so.3` and their `lib*.so` names and no archive. The
+  staged `lib*.so` links name `/opt/amix/lib`, which the build host lacks, and without the helper
+  `ld` takes `libcrypto.a` and `libssl.a` without a word. After the stage the build fails unless
+  the payload lists both libraries as `NEEDED` (`DEPLIBS ok` in the log); `--for
+  /opt/amix/bin/<program>` names the file that must.
+- `$AMIX_DEPLIBS_LDFLAGS` goes before any `-L` of OpenSSL's own `lib` directory, which holds the
+  `.a` files.
+- No `-rpath-link` with a build path: some programs record their link line (wget's version text
+  does), and the package step refuses a build path in a payload. `$AMIX_DEPLIBS_RPATH_LINK` is
+  only for a link that names `-lssl` without `-lcrypto`.
 - Its `COMPAT` lists only what the program itself calls: `nanosleep` and `printf`, which the
   static libraries brought, are inside the shared ones.
 - Check: the program's `NEEDED` names `libssl.so.3` and `libcrypto.so.3`, and it is a few hundred
   KB, not 3 MB.
+- For git: leave `OPENSSLDIR` unset and give the flags above in `CFLAGS` and `LDFLAGS`; git's
+  Makefile turns `OPENSSLDIR` into `-L<dir> -Wl,-rpath,<dir>`, a build path in the binary. git
+  links OpenSSL for `imap-send` and for `OPENSSL_SHA1`/`OPENSSL_SHA256`; its HTTPS goes through
+  libcurl, so TLS comes from a curl package linked this way (there is none yet).
+
+A static recipe (no `prototype.shared`) that lists `openssl` in `BUILD_DEPENDS` links the static
+variant's tree, which a shared `make dist` builds for it (`openssl#static`), as wget does.
 
 A security update of OpenSSL 3.5 is then one package: the programs built this way load the new
 libraries. A program linked with the static libraries must be built again.
