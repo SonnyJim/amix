@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-23 — module 1.0.0-8, packages 1.0.0-11: the gate accepts the Z3660's 68030 mode on an A4000 (d5b27260)
+
+The fixed window's gate accepts the Z3660's 68030 mode on an A4000. When the Kickstart and chipset do not identify the machine (an A3000 Kickstart on the AGA chipset, which 1.0.0-10 refused, so root on the Z3660 did not mount), a board of the Z3660's own in the AutoConfig list (0x144B, products 1-3) does. card.resource still refuses first, and the memory, board, bus-error and mirror checks are unchanged. Gate test 76 cells.
+
 ## 2026-12-21 — module 1.0.0-7, packages 1.0.0-10: the fixed window is probed only on an A3000 or A4000 (487b82a4, 19a20f7b, 9c3482c2, f4c5c964)
 
 The probe of the fixed window 0x10000000 wrote a signature there before knowing a Z3660 answers; on an A1200 with a TF1260 the address mirrors the card's memory and the writes landed in kernel code (Illegal Instruction panic at boot, amix issue 19). A gate that writes nothing now runs first: the machine must be an A3000, A3000T, A4000 or A4000T by its Kickstart and chipset, and boot memory, another AutoConfig board, a bus error or a mirror of memory at the window each leave it alone. One informational line says why, e.g. `z3660: no Z3660 expected on an A600/A1200-class machine; 0x10000000 left alone (fixed=1 probes it)`; nothing is printed when the gate passes. `param fixed` (0 auto, 1 probe without the machine check, -1 never) is set for both Z3660 modules in /etc/conf/modreg.local.d/z3660-window. The AutoConfig path is unchanged. The packages need kbootset 1.1.0.261221-52. Tested in emulation on both lines and, as a beta, on a real TF1260 and an A4000T.
