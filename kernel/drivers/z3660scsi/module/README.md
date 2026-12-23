@@ -41,7 +41,7 @@ compile is not that object; its pin (`b43e36e7…`) is checked by that relink.
 | `_halt` | touches no register: the mailbox is idle between transactions; records `z3660_halted` |
 | Interrupts | none: the piscsi mailbox is synchronous; `root_defer` is not called |
 | DMA | none through the module's memory: the firmware moves data to the caller's buffer as the static driver's requests do |
-| Version | `VERSION` (`1.0.0-7`: the fixed window's gate makes no write and leaves the window alone on a machine not identified as an A3000 or A4000, with another board or a mirror of memory there, one informational console line saying which, and the `fixed` parameter, which `modreg.local.d/z3660-window` sets for z3660scsi and z3660eth together (amix issue 19); `1.0.0-6`: a READ/WRITE whose 32-bit LBA plus count wraps past zero is refused like any other past the end; `1.0.0-5`: the DI-1 diagnostics only with `-DZ3660_DIAG`, the empty units on one console line; `1.0.0-4`: an unmapped unit answers INQUIRY as no device; `1.0.0-3`: the fixed window's gate; `1.0.0-2`: the cache arm), the package version |
+| Version | `VERSION` (`1.0.0-8`: the fixed window's gate also identifies the machine by a board of the Z3660's own in the AutoConfig list (the Z3660's 68030 mode on an A4000: an A3000 Kickstart on the AGA chipset); `1.0.0-7`: the fixed window's gate makes no write and leaves the window alone on a machine not identified as an A3000 or A4000, with another board or a mirror of memory there, one informational console line saying which, and the `fixed` parameter, which `modreg.local.d/z3660-window` sets for z3660scsi and z3660eth together (amix issue 19); `1.0.0-6`: a READ/WRITE whose 32-bit LBA plus count wraps past zero is refused like any other past the end; `1.0.0-5`: the DI-1 diagnostics only with `-DZ3660_DIAG`, the empty units on one console line; `1.0.0-4`: an unmapped unit answers INQUIRY as no device; `1.0.0-3`: the fixed window's gate; `1.0.0-2`: the cache arm), the package version |
 
 ## What `_load` does in the root pass
 
@@ -149,7 +149,7 @@ No line is printed when the gate passes. The checks:
 | Check | Refuses when | Counter |
 |---|---|---|
 | — | `fixed=-1` | `z3660_fixed_never` |
-| a, the machine | it is not identified as an A3000, A3000T, A4000 or A4000T: the Kickstart's resident tags (`card.resource` = the A600/A1200 class; `A3000 bonus` with the ECS Agnus; `A4000 bonus`, or the 3.0 A4000's `A1000 Bonus`, with the AGA Alice) read from the ROM and the chipset id from `VPOSR`, both decoded on every Amiga; skipped with `fixed=1` | `z3660_fixed_machine` (`z3660_fixed_model` 3000, 4000, 1200 or 0) |
+| a, the machine | it is not identified as an A3000, A3000T, A4000 or A4000T: the Kickstart's resident tags (`card.resource` = the A600/A1200 class; `A3000 bonus` with the ECS Agnus; `A4000 bonus`, or the 3.0 A4000's `A1000 Bonus`, with the AGA Alice) read from the ROM and the chipset id from `VPOSR`, both decoded on every Amiga; when neither pair matches, a board of the Z3660's own in the boot's AutoConfig list (manufacturer `0x144B`, product 1, 2 or 3) identifies the machine: the Z3660's 68030 mode on an A4000 runs an A3000 Kickstart on the AGA Alice and lists its Zorro II board `144b:03` (and, with `autoconfig_ram`, its RAM `144b:02`); `card.resource` refuses before the list is read; skipped with `fixed=1` | `z3660_fixed_machine` (`z3660_fixed_model` 3000, 4000, 3660 for a Z3660 board, 1200 or 0; `z3660_fixed_z3board` the board's address) |
 | b, memory | a region the boot handed the kernel (bootinfo's MemHeaders) overlaps `0x10000000`–`0x10090000` | `z3660_fixed_ram` |
 | c, boards | another board of the boot's AutoConfig list (not `zorro:144b:01`) overlaps it | `z3660_fixed_board` |
 | d, the probe | a one-byte `bprobe` of `0x10002024` takes a bus error | `z3660_fixed_berr` |
@@ -163,7 +163,7 @@ address the last refusal named, `z3660_fixed_mode` the mode in force and
 **The parameter**, `param=fixed:int:0:-1:1` in z3660scsi and z3660eth, like
 the Gayle IDE module's `board`: `0` auto (every check); `1` force (check a
 skipped, b to e still apply: for a machine whose Kickstart carries no tag,
-such as an A3000 on a 2.0 Kickstart, or a Z3660 on another machine); `-1`
+such as an A3000 on a 2.0 Kickstart that lists no Z3660 board, or a Z3660 on another machine); `-1`
 never. One line sets both modules, so the disk and the network go
 together: `param fixed=1` in `/etc/conf/modreg.local.d/z3660-window` (kbootset
 1.1.0.261221-52 or later), then `kbootset build && kbootset commit`. A
@@ -176,6 +176,9 @@ value other than 0, the default; a generation holds at most 32 such records
 
 - Check a identifies the Kickstart, not the board: an A4000 Kickstart
   remapped onto another machine passes it; checks b to e still apply.
+  Its pass by a Z3660 board rests on the AutoConfig list: a machine with no
+  Z3660 lists no board of manufacturer `0x144B`. A firmware that adds a
+  product past 3, or lists none in its 68030 mode, needs `fixed=1`.
   Ramsey and Gary are not read (local I/O; a speculative read there can
   hang the bus).
 - The mirror check reads only where memory holds three or more different
