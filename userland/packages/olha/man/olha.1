@@ -1,0 +1,106 @@
+.TH OLHA 1 "December 2026" "olha 0.4.4" "User Commands"
+.SH NAME
+olha, lha \- create and extract LHA archives
+.SH SYNOPSIS
+.B olha
+.I command
+.RI [ options ]
+.I archive
+.RI [ file ... ]
+.SH DESCRIPTION
+.B olha
+creates, lists, tests, updates, deletes and extracts LHA archives.
+It supports LHA header levels 0, 1 and 2, and common compression
+methods used by Unix and Amiga archivers.
+.PP
+The program reads and writes Amiga-compatible LHA archives and
+preserves supported Unix and Amiga file metadata.
+.SH COMMANDS
+.TP
+.B c
+Create an archive, replacing an existing archive.
+.TP
+.B a
+Add files to an archive or replace matching members.
+.TP
+.B e
+Extract files without preserving their directory paths.
+.TP
+.B x
+Extract files with their stored directory paths.
+.TP
+.B l
+List archive contents.
+.TP
+.B v
+List archive contents with permissions, sizes and timestamps.
+.TP
+.B t
+Test archive members by decoding and checking their CRC.
+.TP
+.B d
+Delete named members from an archive.
+.SH OPTIONS
+.TP
+.BR -lh0 ", " -lh1 ", " -lh2 ", " -lh3 ", " -lh4 ", " -lh5 ", " -lh6 ", " -lh7
+Select the LHA compression method for encoding. The default is
+.BR -lh5 .
+.TP
+.BR -lzs ", " -lz5
+Select the corresponding LZ compression method for encoding.
+.TP
+.BI -w directory
+Extract into
+.I directory
+instead of the current directory. The directory name is supplied
+immediately after
+.BR -w .
+.SH EXAMPLES
+Create an archive containing a directory:
+.PP
+.nf
+olha c project.lha project/
+.fi
+.PP
+List archive members:
+.PP
+.nf
+olha v project.lha
+.fi
+.PP
+Test archive integrity:
+.PP
+.nf
+olha t project.lha
+.fi
+.PP
+Extract into a destination directory:
+.PP
+.nf
+olha x -w/tmp/out project.lha
+.fi
+.PP
+Add or replace a member:
+.PP
+.nf
+olha a project.lha newfile
+.fi
+.SH NOTES
+The AMIX build provides the Unix command-line archiver. The
+AmigaOS-specific self-extracting executable is not built.
+.PP
+Archive file seeking uses the target's native file-offset range.
+.SH FILES
+.TP
+.I /opt/amix/doc/olha/LICENSE
+GNU General Public License.
+.TP
+.I /opt/amix/doc/olha/README.md
+Upstream project documentation.
+.SH SEE ALSO
+.BR lha (1),
+.BR lhasa (1),
+.BR tar (1)
+.SH COPYRIGHT
+Copyright and licensing information is provided in the installed
+LICENSE file. olha is distributed under GPL-2.0-or-later.
