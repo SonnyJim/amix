@@ -15,7 +15,8 @@ WHATIS=/opt/amix/man/whatis.d/olha
 HERE=`pwd`
 REFS=$HERE/tests/refs
 UPSTREAM=$HERE/tests/olha-0.4.4-amiga.lha
-TMP=/tmp/olhasm.$$
+# OLHA_TMPDIR: where the test works, /tmp by default (an s5 mount, say)
+TMP=${OLHA_TMPDIR:-/tmp}/olhasm.$$
 PASS=0
 FAIL=0
 SKIP=0
