@@ -151,8 +151,8 @@ Set `OLHA_TMPDIR` to run it in another directory, such as an s5 mount.
 
 Results for `olha-0.4.4-1.pkg`:
 
-- Two builds in the dist container are byte-identical (sha256
-  `7ff8c919…26c0d7`, 84,992 bytes); every build gate passes.
+- Two builds of one commit in the dist container are byte-identical;
+  every build gate passes.
 - Amiberry, the 1.1 base images (UFS root) with an empty s5 disk on
   SCSI unit 5, installed with `apkg install olha` from a local
   repository; `pkgchk` passes and `apkg remove olha` leaves no file
