@@ -42,8 +42,17 @@
  *      Gary are not read: they are local I/O, and a speculative read there
  *      can hang the bus.  This identifies the Kickstart, not the board: an
  *      A4000 Kickstart remapped onto an A1200 passes it, which is why b to e
- *      follow.  An A3000 running a 2.0 (36.x) Kickstart has no tag and is
- *      refused unless fixed=1.
+ *      follow.  When neither pair identifies the machine (an A3000
+ *      Kickstart on an AGA chipset, no tag, a Kickstart unknown here), the
+ *      machine is identified by the Z3660 itself: a board of the Z3660's
+ *      own in the boot's AutoConfig list (manufacturer 0x144B, products 1
+ *      to 3: the window, Zorro III fast RAM, the Zorro II RTG and SCSI
+ *      board).  That is the Z3660's 68030 mode on an A4000: it runs an
+ *      A3000 Kickstart on the A4000's AGA chipset, hides the window's own
+ *      entry and lists the others.  No machine without a Z3660 lists such a
+ *      board; card.resource still refuses first.  An A3000 running a 2.0
+ *      (36.x) Kickstart has no tag and passes only by such a board or with
+ *      fixed=1.
  *   b. no memory region the boot handed the kernel (bootinfo's 16
  *      MemHeaders) overlaps base..base+span.
  *   c. no board of the boot's AutoConfig list (bootinfo's 16 ConfigDevs)
@@ -128,7 +137,10 @@ unsigned long	ZFW(berr);	/* refused: the probe read faulted (d)           */
 unsigned long	ZFW(mirror);	/* refused: the window mirrors memory (e)        */
 unsigned long	ZFW(undecided);	/* passed e with no informative sample anywhere  */
 unsigned long	ZFW(ok);	/* passed every check                            */
-long		ZFW(model);	/* check a: 3000, 4000, 1200 (card.resource), 0  */
+long		ZFW(model);	/* check a: 3000, 4000, 3660 (a Z3660 board),
+				   1200 (card.resource), 0                       */
+unsigned long	ZFW(z3board);	/* check a: the Z3660 board that identified the
+				   machine (its address), 0 = none               */
 unsigned long	ZFW(tags);	/* resident tags the ROM walk found              */
 unsigned long	ZFW(at);	/* the address the last refusal named            */
 
@@ -238,11 +250,12 @@ ZFW(kick)()
 static char *
 ZFW(machine_why)()
 {
-	int	id, k;
+	int	id, k, i, prod;
 
 	id = (ZFW_VPOSR() >> 8) & 0x7F;		/* Agnus/Alice id */
 	k = ZFW(kick)();
 	ZFW(model) = 0;
+	ZFW(z3board) = 0;
 	if (k & ZFW_K_CARD) {
 		ZFW(model) = 1200;
 		return " on an A600/A1200-class machine";
@@ -254,6 +267,14 @@ ZFW(machine_why)()
 	if ((k & ZFW_K_A3000) && (id == 0x20 || id == 0x30)) {
 		ZFW(model) = 3000;
 		return 0;
+	}
+	for (i = 0; i < 16; i++) {
+		prod = ZFW_BI8( ZFW_CD( i, 17));
+		if (ZFW_BI16( ZFW_CD( i, 20)) == 0x144B && prod >= 1 && prod <= 3) {
+			ZFW(model) = 3660;
+			ZFW(z3board) = ZFW_BI32( ZFW_CD( i, 32));
+			return 0;
+		}
 	}
 	if (k & ZFW_K_A4000)
 		return ": an A4000 Kickstart without the AGA chipset";
@@ -459,6 +480,7 @@ ZFW(reset)()
 	ZFW(bad) = ZFW(never) = ZFW(machine) = ZFW(ram) = ZFW(board) = 0;
 	ZFW(berr) = ZFW(mirror) = ZFW(undecided) = ZFW(ok) = 0;
 	ZFW(model) = 0;
+	ZFW(z3board) = 0;
 	ZFW(tags) = ZFW(at) = 0;
 }
 #endif

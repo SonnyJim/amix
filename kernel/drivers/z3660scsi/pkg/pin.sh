@@ -35,15 +35,20 @@
 # informational console line saying which; param fixed, which
 # modreg.local.d/z3660-window sets for z3660scsi and z3660eth together;
 # needs kbootset 1.1.0.261221-52 (amix issue 19).
+# 1.0.0-11 (2026-12-23): the module's 1.0.0-8, the fixed window's gate also
+# identifies the machine by a board of the Z3660's own in the AutoConfig list
+# (0x144B, products 1-3): the Z3660's 68030 mode on an A4000 runs an A3000
+# Kickstart on the AGA chipset, which 1.0.0-10 refused.  Same kits; the
+# static objects are unchanged.
 
 KM_NAME=z3660scsi
 KM_SHORT=zscsi
 KM_REPO=kernel/drivers/z3660scsi
-KM_VERSION=1.0.0-7
-KM_PKG_VERSION=1.0.0-10
+KM_VERSION=1.0.0-8
+KM_PKG_VERSION=1.0.0-11
 
-KM_K30_SHA=19741785605cf32e97badadbba23b79a77606112ab4ec0051b9f3c02d95f1a61
-KM_K46_SHA=14f388a27b96b9c3d58796f0b60fafdca7c1c475ffb231ad6aa694c9fe6baf42
+KM_K30_SHA=bc5bf136503f87a55cc616a760a57d035a89272bf481a056c588e5fd1c9e0e07
+KM_K46_SHA=ff593bd40b62fa336a4e74eb5081ef0805c1795fa419f17fbd7548755f7492b8
 KM_K30_DEPS=
 KM_K46_DEPS=
 
@@ -53,4 +58,4 @@ KM_LICENCES="\
 kernel/drivers/z3660scsi/LICENSE 20e6022dcc8109f79734098db83e2e3d22b72b342a628da822d4fbec44af74b4
 kernel/drivers/z3660scsi/NOTICE 54f12c73d44fbb45c3e6da53006b58463633711add15f9ba4ea162d91c459cc2"
 
-KM_SOURCE_EPOCH=1797811200	# 2026-12-21 00:00 UTC
+KM_SOURCE_EPOCH=1797984000	# 2026-12-23 00:00 UTC

@@ -31,15 +31,20 @@
 # line when it leaves the window alone) in place of the AGA test and the
 # bprobe; param fixed as z3660scsi's, which modreg.local.d/z3660-window sets
 # for both; needs kbootset 1.1.0.261221-52 (amix issue 19).
+# 1.0.0-15 (2026-12-23): module 1.0.0-9, whose gate (z3660gate.c fa3e3bcf,
+# the same text as z3660scsi's) passes the machine check by a board of the
+# Z3660's own in the AutoConfig list: its 68030 mode on an A4000, an A3000
+# Kickstart on the AGA chipset, which 1.0.0-14 refused (no zen0).  The
+# static objects are unchanged.
 
 KM_NAME=z3660eth
 KM_SHORT=zeth
 KM_REPO=kernel/drivers/z3660eth
-KM_VERSION=1.0.0-8
-KM_PKG_VERSION=1.0.0-14
+KM_VERSION=1.0.0-9
+KM_PKG_VERSION=1.0.0-15
 
-KM_K30_SHA=3f956f2086633397c5cf72157f6a143c40003dd0d54258e124304db9294aad56
-KM_K46_SHA=d4fdc79b3d2c850d6ec77a61f51d8504dd53e8588bc740c3dae5df4cb0a45125
+KM_K30_SHA=826ef4d414d06ea5db574719e89c34a88ee12b1b971bc96992c0653b955209ab
+KM_K46_SHA=2091e0b50d2b16945cb9ebb42730b35a93091bf53af7f31819c62df850891632
 KM_K30_DEPS=
 KM_K46_DEPS=
 
@@ -53,4 +58,4 @@ kernel/drivers/z3660eth/NOTICE f7c22823715ccb1c30e4d8ae35e18051275cd79ef545bbc7c
 KM_FILES_COMMON="\
 /etc/inet/link.d/z3660eth kernel/drivers/z3660eth/link.d/z3660eth 0d2586e039aecf82860436186bef761a057e05887477706df1674bfb21c143c7 0444"
 
-KM_SOURCE_EPOCH=1797811200	# 2026-12-21 00:00 UTC
+KM_SOURCE_EPOCH=1797984000	# 2026-12-23 00:00 UTC

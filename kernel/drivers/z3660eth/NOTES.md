@@ -1,5 +1,22 @@
 # NOTES — z3660eth (kernel/drivers/z3660eth, formerly amix-z3660net)
 
+## The gate passes a Z3660 in its 68030 mode (2026-12-23, module 1.0.0-9)
+
+The fixed-window gate (`src/z3660gate.c`, the same text as z3660scsi's)
+refused an A4000 whose Z3660 runs in its 68030 mode: that mode boots an
+A3000 Kickstart on the A4000's AGA chipset, a pair check (a) did not know,
+so the module logged "no Z3660 expected: an A3000 Kickstart without the ECS
+chipset" and left the window alone (no zen0). Check (a) now also passes when
+the boot's AutoConfig list holds a board of the Z3660's own (manufacturer
+`0x144B`, product 1 to 3). Its 68030 mode hides the window's entry but lists
+the Zorro II board (and, with `autoconfig_ram`, the Zorro III RAM); a machine
+without a Z3660 lists none, `card.resource` still refuses first, and checks
+(b) to (e) still follow. The new kmem counter `z3660eth_fixed_z3board` holds
+the address of the board that passed it (0 = none); `z3660eth_fixed_model`
+reads 3660 then. The details and limits are in
+`kernel/drivers/z3660scsi/module/README.md`. The static objects do not
+change (the gate is in the module form only).
+
 ## ZS-05 — every board register access is armed (2026-10-26, module 1.0.0-5)
 
 **The firmware fact** (Z3660 FPGA, real-CPU path; kernel/drivers/z3660scsi `90d03ae` (`9ceada6` before its move-in) is the reference

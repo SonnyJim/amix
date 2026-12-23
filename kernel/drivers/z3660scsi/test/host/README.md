@@ -115,9 +115,13 @@ alone against `z3660gate_model.c`, a model machine: a Kickstart ROM image whose
 resident tags the cell names, the `VPOSR` id, bootinfo's ConfigDevs and
 MemHeaders, a window that is a card, all zero, all ones, a pattern or a mirror
 of listed memory (with blank runs), and counters of every read by place.
-Current run: **65 passed, 0 failed**: the `fixed=` parser; `fixed=-1`; check a
+Current run: **76 passed, 0 failed**: the `fixed=` parser; `fixed=-1`; check a
 over A4000, A4000T, A3000, A1200, A600, A500 and A2000 tag sets and chipsets and
-`fixed=1`; checks b and c (memory and boards over, beside and inside the
+`fixed=1`; check a's pass by a Z3660 board (the A4000 in the Z3660's 68030 mode:
+an A3000 Kickstart on AGA with `144b:03`, with `144b:02`, no tag with `144b:01`;
+ids that are not the Z3660's; `card.resource` refusing before the list is read;
+a TF1260 with a remapped A3000 Kickstart, and with a Z3660 board listed, still
+refused at check e; checks c and d after the board vouched); checks b and c (memory and boards over, beside and inside the
 window, the Z3660's own ConfigDev skipped); check d; check e (the issue-19
 TF1260 shape, `mh_Lower` not 64 KB aligned, a 64 MB part, a chip RAM mirror,
 blank and two-value memory, chance zero/ones data); no read at or above 1 GB;

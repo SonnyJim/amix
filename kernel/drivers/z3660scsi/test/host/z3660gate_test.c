@@ -8,7 +8,8 @@
  *                               real images; VPOSR in hex, e.g. 2300 AGA, 2000
  *                               ECS): one line per file, model and verdict
  *
- * Every refusal path, both parameter values and the parser; that each
+ * Every refusal path, both parameter values and the parser; check a's pass
+ * by a Z3660 board of its own in the AutoConfig list; that each
  * refusal is one console line and leaves the window unread (or read only
  * where the checks before it read); that no check reads memory above 1 GB;
  * the mirror check against a TF1260-shaped mirror, its limits (blank memory),
@@ -159,7 +160,8 @@ test_machine()
 			CHECK( r == ENXIO && zg_fixed_model == t[i].model && zg_fixed_machine == 1
 			       && lines == 1 && strstr( said, ": no Z3660 expected") != 0
 			       && strstr( said, "; 0x10000000 left alone (fixed=1 probes it)\n") != 0
-			       && zm_probe_calls == 0 && zm_rd_win == 0 && zm_rd_bi == 0, msg);
+			       && zm_probe_calls == 0 && zm_rd_win == 0 && zg_fixed_z3board == 0
+			       && (t[i].model != 1200 || zm_rd_bi == 0), msg);
 	}
 	machine( k_a1200, N(k_a1200), 0x2300);
 	gate();
@@ -174,6 +176,90 @@ test_machine()
 	r = gate();
 	CHECK( r == 0 && zg_fixed_machine == 0 && zm_rd_vposr == 0 && zm_rd_rom == 0 && zg_fixed_ok == 1,
 	       "fixed=1 on the A1200 Kickstart: check a skipped (no ROM or VPOSR read), the board passes");
+}
+
+static void	tf1260();
+
+/*
+ * Check a by the Z3660's own boards: the Z3660's 68030 mode on an A4000
+ * (an A3000 Kickstart on the AGA Alice; the window's 144b:01 entry hidden,
+ * its Zorro II board 144b:03 at 0xE90000 and, with autoconfig_ram, its
+ * Zorro III RAM 144b:02 listed).  The protection the check was written for
+ * stays: card.resource refuses before the list is read, an id that is not
+ * the Z3660's does not count, and checks b to e still follow.
+ */
+static void
+test_z3board()
+{
+	char	msg[200];
+	int	r;
+
+	printf( "\n=== check a: a Z3660 board in the AutoConfig list ===\n");
+	machine( k_a3000, N(k_a3000), 0x2300);
+	zm_mem( 1, 0x08000000UL, 0x09000000UL);			/* the 16 MiB window of RAM */
+	zm_board( 0, 0x144B, 0x03, 0x00E90000UL, 0x00010000UL);
+	r = gate();
+	sprintf( msg, "A3000 Kickstart, AGA, 144b:03 at 0xE90000 (the A4000 in 030 mode): %s, model %ld",
+		r ? "refused" : "passed", zg_fixed_model);
+	CHECK( r == 0 && zg_fixed_model == 3660 && zg_fixed_z3board == 0x00E90000UL && zg_fixed_machine == 0
+	       && zg_fixed_ok == 1 && lines == 0 && zm_probe_calls == 1, msg);
+
+	machine( k_a3000, N(k_a3000), 0x2300);
+	zm_mem( 1, 0x08000000UL, 0x09000000UL);
+	zm_mem( 2, 0x40000000UL, 0x50000000UL);			/* autoconfig_ram YES */
+	zm_board( 0, 0x144B, 0x02, 0x40000000UL, 0x10000000UL);
+	zm_board( 1, 0x144B, 0x03, 0x00E90000UL, 0x00010000UL);
+	CHECK( gate() == 0 && zg_fixed_model == 3660 && zg_fixed_z3board == 0x40000000UL && zm_rd_high == 0,
+	       "the same with its Zorro III RAM 144b:02 listed first: passes, nothing read above 1 GB");
+
+	machine( k_bare, N(k_bare), 0x2300);
+	zm_board( 3, 0x144B, 0x01, 0x20000000UL, 0x08000000UL);
+	CHECK( gate() == 0 && zg_fixed_model == 3660 && zg_fixed_z3board == 0x20000000UL,
+	       "no tag, AGA, 144b:01 in the fourth slot: passes by the board");
+
+	machine( k_a3000, N(k_a3000), 0x2000);
+	zm_board( 0, 0x144B, 0x03, 0x00E90000UL, 0x00010000UL);
+	CHECK( gate() == 0 && zg_fixed_model == 3000 && zg_fixed_z3board == 0,
+	       "A3000 Kickstart, ECS, with 144b:03: the tag decides first (model 3000)");
+
+	machine( k_a3000, N(k_a3000), 0x2300);
+	zm_board( 0, 0x0202, 0x54, 0x40000000UL, 0x01000000UL);	/* an A4091 */
+	zm_board( 1, 0x2140, 0x0B, 0x00E90000UL, 0x00010000UL);
+	CHECK( gate() == ENXIO && zg_fixed_machine == 1 && zg_fixed_z3board == 0 && zm_rd_win == 0
+	       && zm_probe_calls == 0 && strstr( said, ": an A3000 Kickstart without the ECS chipset;") != 0,
+	       "A3000 Kickstart, AGA, other boards only: refused at check a, as before");
+
+	machine( k_a3000, N(k_a3000), 0x2300);
+	zm_board( 0, 0x144B, 0x04, 0x00E90000UL, 0x00010000UL);
+	zm_board( 1, 0x144B, 0x00, 0x00EA0000UL, 0x00010000UL);
+	zm_board( 2, 0x144C, 0x03, 0x00EB0000UL, 0x00010000UL);
+	zm_board( 3, 0x4B14, 0x03, 0x00EC0000UL, 0x00010000UL);
+	CHECK( gate() == ENXIO && zg_fixed_machine == 1 && zm_rd_win == 0,
+	       "144b:04, 144b:00, 144c:03, 4b14:03: none is a Z3660 board, refused");
+
+	machine( k_a1200, N(k_a1200), 0x2300);
+	zm_board( 0, 0x144B, 0x03, 0x00E90000UL, 0x00010000UL);
+	CHECK( gate() == ENXIO && zg_fixed_model == 1200 && zg_fixed_machine == 1 && zm_rd_bi == 0
+	       && zm_rd_win == 0 && zm_probe_calls == 0,
+	       "card.resource with a 144b:03 listed: refused first, the list never read");
+
+	tf1260( k_a3000, N(k_a3000), 0x2300);			/* a remapped A3000 Kickstart */
+	CHECK( gate() == ENXIO && zg_fixed_machine == 1 && zm_rd_win == 0,
+	       "a TF1260 A1200 with an A3000 Kickstart remapped (no Z3660 board): refused at check a");
+	tf1260( k_a3000, N(k_a3000), 0x2300);
+	zm_board( 0, 0x144B, 0x03, 0x00E90000UL, 0x00010000UL);	/* if one were listed */
+	CHECK( gate() == ENXIO && zg_fixed_model == 3660 && zg_fixed_mirror == 1 && zg_fixed_at == 0x08000000UL,
+	       "the same with a 144b:03 listed: passes check a, refused at check e (the mirror)");
+
+	machine( k_a3000, N(k_a3000), 0x2300);
+	zm_board( 0, 0x144B, 0x02, 0x10000000UL, 0x01000000UL);	/* its RAM over the window */
+	CHECK( gate() == ENXIO && zg_fixed_model == 3660 && zg_fixed_board == 1,
+	       "a Z3660 board vouches, then 144b:02 over the window: refused at check c");
+	machine( k_a3000, N(k_a3000), 0x2300);
+	zm_board( 0, 0x144B, 0x03, 0x00E90000UL, 0x00010000UL);
+	zm_probe_fault = 1;
+	CHECK( gate() == ENXIO && zg_fixed_model == 3660 && zg_fixed_berr == 1,
+	       "a Z3660 board vouches, the probe faults: refused at check d");
 }
 
 static void
@@ -388,6 +474,7 @@ char	**argv;
 	test_param();
 	test_never();
 	test_machine();
+	test_z3board();
 	test_ram_board();
 	test_berr();
 	test_mirror();
