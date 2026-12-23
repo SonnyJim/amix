@@ -4,10 +4,9 @@ PKG=olha
 VERSION=0.4.4
 SRCDIR=olha
 PKGREV=1
-#SOURCE_EPOCH=1783957463
 
 SUMMARY="Open LHA archive utility"
-DESC="olha creates, lists, tests, updates, deletes and extracts LHA archives. Supports Amiga-compatible paths, metadata and common LHA compression methods."
+DESC="olha creates, lists, tests, updates, deletes and extracts LHA archives (.lha, .lzh): header levels 0 to 2, methods -lh0- to -lh7- and the LArc methods -lzs-, -lz5- and -lz4- for reading. Installs /opt/amix/bin/olha, also as lha, with olha(1) and lha(1)."
 
 CATEGORY=archive
 SET=extra
@@ -24,5 +23,3 @@ PREFIX=/opt/amix
 DEPENDS=""
 BUILD_DEPENDS=""
 COMPAT=""
-
-PATCH_STRIP=1
