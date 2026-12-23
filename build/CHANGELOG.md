@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-23 — check-ramdisks: installer RAM disks checked against the module pins (8ff5b7ca)
+
+check-packages compares every module object in the installer RAM disks that media/inputs pins with the tree's module pins for its line, so a boot-module pin moved without new RAM disks fails at its own commit (it first showed at make dist's media step, z3660eth 1.0.0-15 on the 1.1.5 netinstall images); host test test-ramdisks in make test.
+
 ## 2026-12-23 — check-carried counts only the variant make dist builds (5b3cc1e4)
 
 - A recipe that gains a shared variant is built as that variant only, so its published static version needs a carried line; check-carried (make test) now sees that, as the lock step already did. release/carried-1.1 keeps the static openssl 3.5.10-2 (7cc33cdc).
