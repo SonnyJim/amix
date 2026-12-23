@@ -5,6 +5,10 @@
 - 1.1.5 release notes: released 2026-12-23; the firmware README's release name; the network installer's silent waits as a known issue.
 - The media, the Z3660 SD card kit and the Z3660 firmware 1.1.5 (E459ECAE) are in the amix-media release 1.1.5; the packages are on pkg.amigaux.org/1.1. Acceptance on an A4000T with a 68060 and a Z3660: the kit, the ready image and a network install, 11 cold starts.
 
+## 2026-12-22 — first boot: the y/n questions ask again on any other answer
+
+The first boot's dialog asks again, with "Please answer y or n.", when the answer to one of its y/n questions begins with neither y nor n: configure networking, use DHCP, a password for the system accounts and its "are you sure", and a password for the guest account. RETURN still takes the default. Before, any other answer (a typo) silently took one branch: "t" at "configure networking? [y]" configured it, at "Use DHCP? [y]" chose a static address. The questions marked stock, verbatim (the monitor, X Windows, Netnews) are left as they were.
+
 ## 2026-12-22 — 1.1.5 release notes: gmp and the Tested section; writable ready-image zips (7a0ebcb9, e62bcd0b)
 
 - Release notes: GNU MP 6.3.0-1, and the Tested section from the release-media rows (full installs, the six ready images, the update with apkg from 1.1.4).
