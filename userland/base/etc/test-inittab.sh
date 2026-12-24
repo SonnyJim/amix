@@ -51,8 +51,8 @@ grep '^iw1:1:respawn:/usr/sbin/initwatch$' "$T/inittab" > /dev/null && ok || bad
 sed -e 2d -e "s|:$L|:|" -e '/^iw1*:/d' "$T/inittab" | cmp -s - "$SYS/etc/inittab" && ok || bad "without line 2, initlimit and initwatch the file is not the stock one"
 [ $(($(wc -l < "$T/inittab") - $(wc -l < "$SYS/etc/inittab"))) -eq 3 ] && ok || bad "not three lines added"
 # the watcher and the wrapper are shipped where the lines say
-grep '^f none /usr/sbin/initwatch 0555 root sys$' "$here/../pkg/amix-base/prototype" > /dev/null &&
-	ok || bad "the prototype has no /usr/sbin/initwatch 0555"
+grep '^f none /usr/sbin/initwatch 0755 root sys$' "$here/../pkg/amix-base/prototype" > /dev/null &&
+	ok || bad "the prototype has no /usr/sbin/initwatch 0755"
 grep '^f none /sbin/initlimit 0555 root sys$' "$here/../pkg/amix-base/prototype" > /dev/null &&
 	ok || bad "the prototype has no /sbin/initlimit 0555"
 # a stock file other than the manifest's is refused

@@ -22,7 +22,7 @@ f none /etc/init.d/ntp 0444 root sys
 l none /etc/rc2.d/S77ntp=/etc/init.d/ntp
 f none /usr/sbin/ntpsync 0555 root sys
 f none /usr/sbin/initwait 0555 root sys
-f none /usr/sbin/initwatch 0555 root sys
+f none /usr/sbin/initwatch 0755 root sys
 f none /usr/sbin/shutdown 0755 root sys
 l none /sbin/shutdown=/usr/sbin/shutdown
 f none /sbin/initlimit 0555 root sys

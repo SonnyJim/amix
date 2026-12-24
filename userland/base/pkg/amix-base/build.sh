@@ -47,7 +47,7 @@ stage() {
 	# (initwait); /sbin/shutdown is its stock hard link
 	put 0555 rc/initwait /usr/sbin/initwait
 	# the watcher of run level changes, from inittab (initwatch(1M))
-	put 0555 initwatch /usr/sbin/initwatch
+	put 0755 initwatch /usr/sbin/initwatch
 	sh rc/mkshutdown.sh "$AMIX_SYSTEM" "$REPO/system/MANIFEST.sha256" "$DEST/usr/sbin/shutdown"
 	chmod 0755 "$DEST/usr/sbin/shutdown"
 	mkdir -p "$DEST/sbin"
