@@ -46,7 +46,9 @@ can stall, so this works whether or not
 .B "who \-r"
 already shows the new level.
 .B initwatch
-then leaves one check behind and ends at once.
+then notes the processes
+.B init
+has, leaves one check behind and ends at once.
 .PP
 The check waits 20 seconds and looks for a process
 .B init
@@ -60,9 +62,14 @@ for 1), the single-user shell, a login, or
 .B initwatch
 at the new level.
 When there is one, as there usually is, it ends without a word.
+(A process that a shell leaves behind also passes to
+.BR init ,
+but
+.B init
+did not start it, and it does not count.)
 When there is none, it sends
 .B init
-one SIGALRM and writes on the console and in
+one SIGALRM, writes on the console and in
 .BR /var/adm/rc.log :
 .PP
 .nf
@@ -72,13 +79,18 @@ in 20 seconds: woke it (SIGALRM)
 .ft R
 .fi
 .PP
-(one line on the machine), and the shutdown goes on as usual.
+(one line on the machine), and ends; the end of the check, a child of
+.B init
+by then, wakes
+.B init
+too.
+The shutdown then goes on as usual.
 .PP
 There is a rarer stall that the signal does not end.
 When
 .B init
-has still started nothing 20 seconds after the signal, a second line says
-so, and what to type:
+has still started nothing 20 seconds after the signal, a second line,
+from a process the check left, says so, and what to type:
 .PP
 .nf
 .ft CW

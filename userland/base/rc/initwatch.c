@@ -16,15 +16,24 @@
  * and 4; and 1). It sleeps until init stops it at a change to a level
  * without it (0, 5, 6, s, or 1 from 2), the first thing init does in a
  * change. Then it starts one checker and ends at once, as init waits for
- * it to. The checker waits INITWATCH_SECS (20) seconds and looks for a
- * child of init started after itself: the new level's rc script, su, a
- * login or a watcher at the new level. If there is one, init went on, and
- * it ends without a word. If not, it sends init one SIGALRM and says so
- * on the console and in /var/adm/rc.log; when init has still started
- * nothing after as long again, a second line says that the system cannot
- * stop by itself and what to type. The checker itself, the processes init
- * had before, and zombies do not count. Nothing runs while the system
- * runs: the watcher sleeps in sigsuspend().
+ * it to. Before it ends, while init cannot yet have gone on, it notes
+ * init's children. The checker waits INITWATCH_SECS (20) seconds and
+ * looks for a child of init that was not among them: the new level's rc
+ * script, su, a login or a watcher at the new level. If there is one,
+ * init went on, and it ends without a word. If not, it sends init one
+ * SIGALRM, says so on the console and in /var/adm/rc.log, and ends at
+ * once: init has had it as a child since the watcher ended, and the end
+ * of a child (SIGCLD) wakes an init asleep in wait(), as the signal may
+ * not. A process it leaves looks again after as long; when init has
+ * still started nothing, a second line says that the system cannot stop
+ * by itself and what to type. Only what init itself starts counts: in a
+ * session of its own (the entries other than wait ones, which init puts
+ * in one) or in init's session (the wait entries, as rc0). A process a
+ * shell leaves behind passes to init as well, but stays in that shell's
+ * session; the checker itself and zombies do not count either. Start
+ * times are not used: processes from before a step back of the clock at
+ * boot have later ones. Nothing runs while the system runs: the watcher
+ * sleeps in sigsuspend().
  *
  * For tests: INITWATCH_SECS (1..3600), INITWATCH_PID (the process taken
  * as init), INITWATCH_LOG and INITWATCH_CONSOLE (the two files written).
@@ -56,6 +65,14 @@ static volatile sig_atomic_t termed;
 static int secs = DEFSECS;
 static pid_t initpid = 1;
 static const char *logf = LOG, *cons = CONSOLE;
+
+/* init's children when the watcher was stopped, by pid and start time (a reused pid has a new one) */
+#define NSNAP		512
+static struct {
+	pid_t pid;
+	time_t start;
+} snap[NSNAP];
+static int nsnap;
 
 static void onterm(int s)
 {
@@ -119,26 +136,48 @@ static int psinfo(const char *name, prpsinfo_t *p)
 }
 
 /*
- * 1 when init has a live child, other than me, started at or after me
- * (my own start is the moment of the trigger); 0 when not; -1 when /proc
- * cannot be read.
+ * record: note init's live children in snap (0; -1 when /proc cannot be
+ * read or they are too many). Else: 1 when init has a live child, other
+ * than me, that is not in snap and that init itself started (a session
+ * leader, or in init's session); 0 when not; -1 when /proc cannot be read.
  */
-static int went_on(pid_t me, timestruc_t since)
+static int scan(int record, pid_t me)
 {
 	DIR *d;
 	struct dirent *e;
 	prpsinfo_t p;
-	int found = 0;
+	char name[16];
+	pid_t isid;
+	int found = 0, i;
 
+	sprintf(name, "%05ld", (long)initpid);
+	if (psinfo(name, &p) < 0)
+		return -1;
+	isid = p.pr_sid;
 	if ((d = opendir("/proc")) == NULL)
 		return -1;
+	if (record)
+		nsnap = 0;
 	while (!found && (e = readdir(d)) != NULL) {
 		if (e->d_name[0] < '0' || e->d_name[0] > '9' || psinfo(e->d_name, &p) < 0)
 			continue;
-		if (p.pr_ppid != initpid || p.pr_pid == me || p.pr_zomb)
+		if (p.pr_ppid != initpid || p.pr_zomb)
 			continue;
-		if (p.pr_start.tv_sec > since.tv_sec ||
-		    (p.pr_start.tv_sec == since.tv_sec && p.pr_start.tv_nsec >= since.tv_nsec))
+		if (record) {
+			if (nsnap == NSNAP) {
+				found = -1;
+				break;
+			}
+			snap[nsnap].pid = p.pr_pid;
+			snap[nsnap++].start = p.pr_start.tv_sec;
+			continue;
+		}
+		if (p.pr_pid == me || (p.pr_sid != p.pr_pid && p.pr_sid != isid))
+			continue;
+		for (i = 0; i < nsnap; i++)
+			if (snap[i].pid == p.pr_pid && snap[i].start == p.pr_start.tv_sec)
+				break;
+		if (i == nsnap)
 			found = 1;
 	}
 	closedir(d);
@@ -147,20 +186,14 @@ static int went_on(pid_t me, timestruc_t since)
 
 static void check(void)
 {
-	char msg[200], name[16];
-	prpsinfo_t p;
+	char msg[200];
 	pid_t me = getpid();
 	int r;
 
 	setsid();
 	signal(SIGTERM, SIG_DFL);
-	sprintf(name, "%05ld", (long)me);
-	if (psinfo(name, &p) < 0) {
-		say("cannot read its own /proc entry: the run level change is not watched", 0);
-		return;
-	}
 	sleep(secs);
-	if ((r = went_on(me, p.pr_start)) != 0) {
+	if ((r = scan(0, me)) != 0) {
 		if (r < 0)
 			say("cannot read /proc: the run level change is not watched", 0);
 		return;
@@ -171,8 +204,12 @@ static void check(void)
 	}
 	sprintf(msg, "init had not gone on with the run level change in %d seconds: woke it (SIGALRM)", secs);
 	say(msg, 1);
+	/* this process ends now (a SIGCLD to init, its parent since the watcher ended); a child looks again */
+	if (fork() != 0)
+		return;
+	me = getpid();
 	sleep(secs);
-	if (went_on(me, p.pr_start) > 0) {
+	if (scan(0, me) > 0) {
 		say("init went on after it was woken", 0);
 		return;
 	}
@@ -212,6 +249,11 @@ int main(int argc, char **argv)
 	sigaction(SIGTERM, &sa, (struct sigaction *)0);
 	while (!termed)
 		sigsuspend(&none);
+	/* init waits for this process to end before it goes on: what it has now is the old level's */
+	if (scan(1, (pid_t)0) < 0) {
+		say("cannot note init's processes: the run level change is not watched", 0);
+		return 0;
+	}
 	if ((c = fork()) == 0) {
 		sigprocmask(SIG_UNBLOCK, &term, (sigset_t *)0);
 		check();
