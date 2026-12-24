@@ -3,7 +3,9 @@
 # /etc/inittab whose entries do not run /sbin/initlimit, so that the admin
 # knows the boot still starts everything with the kernel's 256 MiB file size
 # limit (initlimit(1M); the conffile class has put the new file beside it as
-# /etc/inittab.new and said so).
+# /etc/inittab.new and said so). Likewise when the kept file has no
+# initwatch entries: then a run level change that stalls is not woken
+# (initwatch(1M)).
 #
 # Then the mount step's first record of the controller cards
 # (/etc/amix/cards, mountfsys(1M)), from the running kernel, so the first
@@ -16,6 +18,11 @@ if [ -f $I.new ] && grep /sbin/initlimit $I.new > /dev/null 2>&1
 then
 	grep /sbin/initlimit $I > /dev/null 2>&1 ||
 	echo "amix-base: your /etc/inittab is kept; what the boot starts keeps the 256 MiB file size limit until its entries run /sbin/initlimit as in /etc/inittab.new (initlimit(1M))"
+fi
+if [ -f $I.new ] && grep /usr/sbin/initwatch $I.new > /dev/null 2>&1
+then
+	grep /usr/sbin/initwatch $I > /dev/null 2>&1 ||
+	echo "amix-base: your /etc/inittab is kept; it has no initwatch entries, so a shutdown that stalls is not woken until it has the iw and iw1 lines of /etc/inittab.new (initwatch(1M))"
 fi
 [ "${PKG_INSTALL_ROOT:-/}" = / ] || exit 0
 R=/etc/amix/cards
