@@ -156,6 +156,12 @@ same "remove: line" "amix-base: /sbin/init is the stock init again from the next
 same "remove: linked to /usr/sbin/init again" "$(ino "$R/usr/sbin/init")" "$(ino "$R/sbin/init")"
 same "remove: no revert asked" "" "$(command grep revert "$T/calls")"
 [ -e "$R/sbin/init.lnk" ] && bad "remove: init.lnk left" || ok
+echo "amxbase 1.0-59" > "$M"; rm -f "$R/sbin/init"; echo FIXED > "$R/sbin/init"; echo OTHERCOPY > "$R/sbin/init.stock"
+run preremove "$R" stocked > /dev/null
+same "remove: a stock copy that differs is kept" OTHERCOPY "$(cat "$R/sbin/init.stock" 2>/dev/null)"
+echo STOCK > "$R/sbin/init.stock"; echo "amxbase 1.0-59" > "$M"; rm -f "$R/sbin/init" "$R/usr/sbin/init"; echo STOCK > "$R/usr/sbin/init"; echo FIXED > "$R/sbin/init"
+run preremove "$R" stocked > /dev/null
+[ -e "$R/sbin/init.stock" ] && bad "remove: the same stock copy kept" || ok
 [ -e "$M" ] && bad "remove: marker kept" || ok
 
 # /usr/sbin/init not the stock one (gone): initfix revert
@@ -191,6 +197,7 @@ if [ -n "$stock" ]; then
 	PKG_INSTALL_ROOT=$R3 PKG=amxbase VERSION=1.0-59 $SH "$pkg/preremove" < /dev/null > /dev/null 2>&1
 	same "real removal: stock again" $STOCK "$(sha "$R3/sbin/init")"
 	same "real removal: the stock link again" "$(ino "$R3/usr/sbin/init")" "$(ino "$R3/sbin/init")"
+	[ -e "$R3/sbin/init.stock" ] && bad "real removal: init.stock left" || ok
 	[ -e "$R3/etc/amix/initfix.applied" ] && bad "real removal: marker kept" || ok
 fi
 

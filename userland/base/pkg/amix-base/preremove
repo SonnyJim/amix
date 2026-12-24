@@ -25,6 +25,8 @@ then
 		echo "amix-base: /sbin/init left as it is (initfix(1M))"
 	fi
 	rm -f $R/sbin/init.lnk
+	# the stock copy initfix kept, now the same bytes as /sbin/init again
+	cmp -s $R/sbin/init.stock $R/sbin/init && rm -f $R/sbin/init.stock
 else
 	echo "amix-base: /sbin/init left as it is (initfix(1M))"
 fi

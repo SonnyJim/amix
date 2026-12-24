@@ -56,7 +56,9 @@ when that is the stock file, and leaves any other
 as it is.
 When it made the change it notes so in
 .BR /etc/amix/initfix.applied ,
-and the removal of amix-base then undoes it;
+and the removal of amix-base then undoes it, and removes
+.B /sbin/init.stock
+when that is the same file again;
 a correction made by hand, or an
 .B init
 changed since, is left.
