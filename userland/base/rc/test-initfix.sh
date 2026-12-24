@@ -82,6 +82,13 @@ model() { # model <root>
 	cat > "$1/usr/sbin/initfix" <<EOF
 #!/bin/sh
 echo "\$*" >> "$T/calls"
+if [ "\$3" = status ]; then
+	case \`cat "\$2"\` in
+	STOCK) echo "\$2: stock 2.1c init, not corrected"; exit 0 ;;
+	FIXED) echo "\$2: stock 2.1c init, corrected"; exit 0 ;;
+	*) echo "\$2: not the stock 2.1c init"; exit 1 ;;
+	esac
+fi
 case \`cat "$T/act"\` in
 fixed) echo "\$2: corrected (sha256 x); in use from the next boot"; exit 0 ;;
 already) echo "\$2: already corrected"; exit 0 ;;
@@ -140,17 +147,31 @@ same "remove, no marker: rc" 0 "$(cat "$T/rc")"
 same "remove, no marker: not asked" "" "$(cat "$T/calls")"
 same "remove, no marker: nothing said" "" "$out"
 
-echo "amxbase 1.0-59" > "$M"
+ino() { ls -i "$1" | awk '{ print $1 }'; }
+# the stock link: /usr/sbin/init still the stock init, so /sbin/init is linked to it again
+echo "amxbase 1.0-59" > "$M"; echo FIXED > "$R/sbin/init"; echo STOCK > "$R/usr/sbin/init"
 out=$(run preremove "$R" stocked)
 same "remove: rc" 0 "$(cat "$T/rc")"
-same "remove: asked" "-f $R/sbin/init revert" "$(cat "$T/calls")"
 same "remove: line" "amix-base: /sbin/init is the stock init again from the next boot (initfix(1M))" "$out"
+same "remove: linked to /usr/sbin/init again" "$(ino "$R/usr/sbin/init")" "$(ino "$R/sbin/init")"
+same "remove: no revert asked" "" "$(command grep revert "$T/calls")"
+[ -e "$R/sbin/init.lnk" ] && bad "remove: init.lnk left" || ok
 [ -e "$M" ] && bad "remove: marker kept" || ok
 
-echo "amxbase 1.0-59" > "$M"
-out=$(run preremove "$R" foreign)
+# /usr/sbin/init not the stock one (gone): initfix revert
+echo "amxbase 1.0-59" > "$M"; rm -f "$R/sbin/init" "$R/usr/sbin/init"; echo FIXED > "$R/sbin/init"
+out=$(run preremove "$R" stocked)
+same "remove, no stock link: line" "amix-base: /sbin/init is the stock init again from the next boot (initfix(1M))" "$out"
+expect "remove, no stock link: revert asked" "-f $R/sbin/init revert" "$(cat "$T/calls")"
+[ -e "$M" ] && bad "remove, no stock link: marker kept" || ok
+
+# /sbin/init changed since: left
+echo "amxbase 1.0-59" > "$M"; echo OTHER > "$R/sbin/init"; echo STOCK > "$R/usr/sbin/init"
+out=$(run preremove "$R" stocked)
 same "remove, init changed since: rc" 0 "$(cat "$T/rc")"
 same "remove, init changed since: line" "amix-base: /sbin/init left as it is (initfix(1M))" "$out"
+same "remove, init changed since: unchanged" OTHER "$(cat "$R/sbin/init")"
+same "remove, init changed since: nothing but status asked" "" "$(command grep -v status "$T/calls")"
 [ -e "$M" ] && bad "remove, init changed since: marker kept" || ok
 
 # --- the install scripts with initfix itself on the stock init -----------
@@ -158,13 +179,18 @@ if [ -n "$stock" ]; then
 	R3=$T/real
 	mkdir -p "$R3/usr/sbin" "$R3/sbin" "$R3/etc"
 	cp "$F" "$R3/usr/sbin/initfix"
-	cp "$INITFIX_STOCK" "$R3/sbin/init"
+	cp "$INITFIX_STOCK" "$R3/usr/sbin/init"
+	chmod 0555 "$R3/usr/sbin/init"
+	ln "$R3/usr/sbin/init" "$R3/sbin/init"
 	PKG_INSTALL_ROOT=$R3 PKG=amxbase VERSION=1.0-59 $SH "$pkg/postinstall" > /dev/null 2>&1
 	same "real install: corrected" $FIXED "$(sha "$R3/sbin/init")"
+	same "real install: /usr/sbin/init untouched" $STOCK "$(sha "$R3/usr/sbin/init")"
 	same "real install: kept" $STOCK "$(sha "$R3/sbin/init.stock")"
+	same "real install: mode kept" 555 "$(stat -c %a "$R3/sbin/init")"
 	[ -f "$R3/etc/amix/initfix.applied" ] && ok || bad "real install: no marker"
-	PKG_INSTALL_ROOT=$R3 PKG=amxbase VERSION=1.0-59 $SH "$pkg/preremove" > /dev/null 2>&1
+	PKG_INSTALL_ROOT=$R3 PKG=amxbase VERSION=1.0-59 $SH "$pkg/preremove" < /dev/null > /dev/null 2>&1
 	same "real removal: stock again" $STOCK "$(sha "$R3/sbin/init")"
+	same "real removal: the stock link again" "$(ino "$R3/usr/sbin/init")" "$(ino "$R3/sbin/init")"
 	[ -e "$R3/etc/amix/initfix.applied" ] && bad "real removal: marker kept" || ok
 fi
 

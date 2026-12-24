@@ -11,7 +11,8 @@
 # installed: made only when /sbin/init is exactly the stock file, any other
 # init left as it is, one line either way; an error is said and the
 # install goes on. When this package made the change it notes so, and its
-# removal (preremove) undoes that change only.
+# removal (preremove) undoes that change only. /usr/sbin/init, of which
+# the stock /sbin/init is a link, is not touched.
 #
 # Then the mount step's first record of the controller cards
 # (/etc/amix/cards, mountfsys(1M)), from the running kernel, so the first

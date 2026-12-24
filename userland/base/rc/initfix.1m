@@ -56,11 +56,20 @@ when that is the stock file, and leaves any other
 as it is.
 When it made the change it notes so in
 .BR /etc/amix/initfix.applied ,
-and the removal of amix-base then runs
-.BR "initfix revert" ;
+and the removal of amix-base then undoes it;
 a correction made by hand, or an
 .B init
 changed since, is left.
+The stock system has
+.B /sbin/init
+as a link of
+.BR /usr/sbin/init ,
+which the correction leaves as it is: until the removal makes the link
+again,
+.B pkgchk
+reports
+.B /sbin/init
+as not linked to it.
 The correction does not cover every stall of a run level change:
 .BR initwatch (1M)
 wakes the others.
