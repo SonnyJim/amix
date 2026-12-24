@@ -10,7 +10,9 @@ Its stock boot machinery (`/etc/inittab`, `/usr/sbin/rc0`–`rc6`, `/etc/init.d`
 with `S`/`K` links) is standard SVR4 and stays as it is; `/etc/inittab` only
 gains the module loader's line, `/sbin/initlimit` before the commands
 that start lasting processes (a login's file size limit), and the two
-entries of `initwatch`, which wakes a stalled run-level change once. What this directory
+entries of `initwatch`, which wakes a stalled run-level change once. The installation
+corrects the stock `/sbin/init` itself (`initfix`, 8 bytes, only when the file is exactly the
+stock one), so that a run-level change no longer loses a child it has just started. What this directory
 replaces is narrow: the stock network chain (`/etc/init.d/inetinit`,
 `/etc/inet/network-config`, `/etc/inet/rc.inet`), which only knows the A2065
 card, and the scattered scripts and settings the installer used to write
@@ -85,6 +87,7 @@ sh userland/base/etc/test-profile.sh           # /etc/profile = stock + profile.
 sh userland/base/etc/test-inittab.sh           # /etc/inittab = stock + the dlm line + initlimit + initwatch
 sh userland/base/etc/test-login.sh             # /etc/default/login = stock, ULIMIT set
 sh userland/base/etc/test-group.sh             # /etc/group = stock + audio
+sh userland/base/rc/test-initfix.sh            # initfix and the install scripts that run it
 sh userland/base/test-lint.sh                  # rules over the shipped scripts (mkdir -p)
 ```
 

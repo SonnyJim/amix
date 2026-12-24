@@ -1,0 +1,172 @@
+#!/bin/sh
+# test-initfix.sh -- host tests of initfix and of the amix-base install
+# scripts that run it (postinstall, preremove), on a root of their own.
+#
+#   sh userland/base/rc/test-initfix.sh [shell]      (default sh)
+#
+# The scripts run under [shell] against a model initfix. initfix itself is
+# built with the host's cc and tried on files of its own; with
+# INITFIX_STOCK=<a copy of the stock 2.1c /sbin/init> it is also tried on
+# that file, and the install scripts are run with it (the stock file is
+# Commodore's and is not in this repository).
+#
+# MIT licence, see LICENSE at the top of the repository.
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+pkg=$here/../pkg/amix-base
+SH=${1:-sh}
+T=$(mktemp -d "${TMPDIR:-/tmp}/test-initfix.XXXXXX")
+trap 'rm -rf "${T:?}"' EXIT
+pass=0 fail=0 skip=0
+
+ok() { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); echo "FAIL: $*"; }
+same() { # same <name> <want> <got>
+	[ "$2" = "$3" ] && ok || bad "$1: want [$2] got [$3]"
+}
+expect() { # expect <name> <want-substring> <got>
+	case "$3" in *"$2"*) ok ;; *) bad "$1: want [$2] got [$3]" ;; esac
+}
+sha() { sha256sum "$1" | cut -c1-64; }
+STOCK=9dcea83c74d8bf2994f17804dfd040639dd83c4c35fc2e6f0940037ba6bfb11b
+FIXED=cda97b97181f9aacb9d3d8cfc8f66c92f32435b70689f9862660c852ef38a250
+
+# --- initfix, host build ---------------------------------------------------
+F=$T/initfix
+${CC:-cc} -O1 -Wall -Wextra -Werror -o "$F" "$here/initfix.c" || { echo "FAIL: build"; exit 1; }
+ok
+"$F" > /dev/null 2>&1; same "no command" 2 $?
+"$F" -f "$T/none" status > /dev/null 2>&1; same "missing file" 2 $?
+printf 'not an init\n' > "$T/small"
+"$F" -f "$T/small" apply > /dev/null 2>&1; same "small file: rc" 1 $?
+same "small file: unchanged" "not an init" "$(cat "$T/small")"
+[ -e "$T/small.stock" ] && bad "small file: .stock made" || ok
+head -c 31480 /dev/zero > "$T/zeros"
+"$F" -f "$T/zeros" apply > /dev/null 2>&1; same "stock length, other bytes: rc" 1 $?
+"$F" -f "$T/zeros" status > /dev/null 2>&1; same "status of another file" 1 $?
+"$F" -f "$T/zeros" revert > /dev/null 2>&1; same "revert of another file" 1 $?
+
+if [ -n "${INITFIX_STOCK:-}" ] && [ "$(sha "$INITFIX_STOCK")" = $STOCK ]; then
+	mkdir "$T/s"
+	cp "$INITFIX_STOCK" "$T/s/init"
+	chmod 0750 "$T/s/init"
+	out=$("$F" -f "$T/s/init" status); same "status: rc" 0 $?
+	expect "status: stock" "stock 2.1c init, not corrected" "$out"
+	out=$("$F" -f "$T/s/init" apply); same "apply: rc" 0 $?
+	expect "apply: line" "corrected (sha256 $FIXED); in use from the next boot" "$out"
+	same "apply: result" $FIXED "$(sha "$T/s/init")"
+	same "apply: kept" $STOCK "$(sha "$T/s/init.stock")"
+	same "apply: mode" 750 "$(stat -c %a "$T/s/init")"
+	same "apply: length" 31480 "$(stat -c %s "$T/s/init")"
+	[ -e "$T/s/init.new" ] && bad "apply: init.new left" || ok
+	out=$("$F" -f "$T/s/init" status); expect "status: corrected" "stock 2.1c init, corrected" "$out"
+	out=$("$F" -f "$T/s/init" apply); same "apply again: rc" 0 $?
+	expect "apply again" "already corrected" "$out"
+	out=$("$F" -f "$T/s/init" revert); same "revert: rc" 0 $?
+	same "revert: result" $STOCK "$(sha "$T/s/init")"
+	out=$("$F" -f "$T/s/init" revert); expect "revert again" "already the stock init" "$out"
+	cp "$T/s/init" "$T/s/plus"; printf x >> "$T/s/plus"
+	"$F" -f "$T/s/plus" apply > /dev/null 2>&1; same "stock plus a byte: rc" 1 $?
+	same "stock plus a byte: unchanged" 31481 "$(stat -c %s "$T/s/plus")"
+	stock=yes
+else
+	echo "skipped: initfix on the stock init (INITFIX_STOCK not set)"
+	skip=$((skip + 1))
+	stock=
+fi
+
+# --- postinstall and preremove against a model initfix ------------------
+# the model: what it was asked goes to $T/calls; it answers as $T/act says
+model() { # model <root>
+	mkdir -p "$1/usr/sbin" "$1/sbin" "$1/etc"
+	cat > "$1/usr/sbin/initfix" <<EOF
+#!/bin/sh
+echo "\$*" >> "$T/calls"
+case \`cat "$T/act"\` in
+fixed) echo "\$2: corrected (sha256 x); in use from the next boot"; exit 0 ;;
+already) echo "\$2: already corrected"; exit 0 ;;
+stocked) echo "\$2: the stock init again (sha256 x); in use from the next boot"; exit 0 ;;
+foreign) echo "initfix: \$2 is not the stock 2.1c init (1 bytes, sha256 -): not changed" >&2; exit 1 ;;
+error) echo "initfix: \$2.new: No space left on device: not changed" >&2; exit 2 ;;
+esac
+EOF
+	chmod 0755 "$1/usr/sbin/initfix"
+	: > "$1/sbin/init"
+}
+run() { # run <script> <root> <act>: its output, its rc in $T/rc
+	echo "$3" > "$T/act"
+	: > "$T/calls"
+	PKG_INSTALL_ROOT=$2 PKG=amxbase VERSION=1.0-59 $SH "$pkg/$1" > "$T/out" 2>&1
+	echo $? > "$T/rc"
+	cat "$T/out"
+}
+R=$T/root
+model "$R"
+M=$R/etc/amix/initfix.applied
+
+out=$(run postinstall "$R" fixed)
+same "fixed: rc" 0 "$(cat "$T/rc")"
+same "fixed: asked" "-f $R/sbin/init apply" "$(cat "$T/calls")"
+same "fixed: line" "amix-base: /sbin/init corrected, in use from the next boot (initfix(1M))" "$out"
+same "fixed: marker" "amxbase 1.0-59" "$(cat "$M" 2>/dev/null)"
+[ -e "$R/etc/amix/initfix.out" ] && bad "fixed: initfix.out left" || ok
+
+rm -f "$M"
+out=$(run postinstall "$R" already)
+same "already: rc" 0 "$(cat "$T/rc")"
+same "already: nothing said" "" "$out"
+[ -e "$M" ] && bad "already: marker made" || ok
+
+out=$(run postinstall "$R" foreign)
+same "foreign: rc" 0 "$(cat "$T/rc")"
+same "foreign: line" "amix-base: /sbin/init is not the stock init: left as it is (initfix(1M))" "$out"
+[ -e "$M" ] && bad "foreign: marker made" || ok
+
+out=$(run postinstall "$R" error)
+same "error: rc" 0 "$(cat "$T/rc")"
+expect "error: line" "amix-base: /sbin/init not corrected: initfix: $R/sbin/init.new: No space left on device: not changed; initfix apply can be run by hand" "$out"
+[ -e "$M" ] && bad "error: marker made" || ok
+
+R2=$T/bare
+mkdir -p "$R2/etc"
+out=$(run postinstall "$R2" fixed)
+same "no initfix: rc" 0 "$(cat "$T/rc")"
+same "no initfix: nothing said" "" "$out"
+same "no initfix: not asked" "" "$(cat "$T/calls")"
+
+rm -f "$M"
+out=$(run preremove "$R" stocked)
+same "remove, no marker: rc" 0 "$(cat "$T/rc")"
+same "remove, no marker: not asked" "" "$(cat "$T/calls")"
+same "remove, no marker: nothing said" "" "$out"
+
+echo "amxbase 1.0-59" > "$M"
+out=$(run preremove "$R" stocked)
+same "remove: rc" 0 "$(cat "$T/rc")"
+same "remove: asked" "-f $R/sbin/init revert" "$(cat "$T/calls")"
+same "remove: line" "amix-base: /sbin/init is the stock init again from the next boot (initfix(1M))" "$out"
+[ -e "$M" ] && bad "remove: marker kept" || ok
+
+echo "amxbase 1.0-59" > "$M"
+out=$(run preremove "$R" foreign)
+same "remove, init changed since: rc" 0 "$(cat "$T/rc")"
+same "remove, init changed since: line" "amix-base: /sbin/init left as it is (initfix(1M))" "$out"
+[ -e "$M" ] && bad "remove, init changed since: marker kept" || ok
+
+# --- the install scripts with initfix itself on the stock init -----------
+if [ -n "$stock" ]; then
+	R3=$T/real
+	mkdir -p "$R3/usr/sbin" "$R3/sbin" "$R3/etc"
+	cp "$F" "$R3/usr/sbin/initfix"
+	cp "$INITFIX_STOCK" "$R3/sbin/init"
+	PKG_INSTALL_ROOT=$R3 PKG=amxbase VERSION=1.0-59 $SH "$pkg/postinstall" > /dev/null 2>&1
+	same "real install: corrected" $FIXED "$(sha "$R3/sbin/init")"
+	same "real install: kept" $STOCK "$(sha "$R3/sbin/init.stock")"
+	[ -f "$R3/etc/amix/initfix.applied" ] && ok || bad "real install: no marker"
+	PKG_INSTALL_ROOT=$R3 PKG=amxbase VERSION=1.0-59 $SH "$pkg/preremove" > /dev/null 2>&1
+	same "real removal: stock again" $STOCK "$(sha "$R3/sbin/init")"
+	[ -e "$R3/etc/amix/initfix.applied" ] && bad "real removal: marker kept" || ok
+fi
+
+echo "test-initfix ($SH): $pass passed, $fail failed, $skip skipped"
+[ $fail = 0 ]

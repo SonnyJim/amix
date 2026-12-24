@@ -2,18 +2,18 @@
 NAME=amix-base
 PKG=amxbase
 VERSION=1.0
-PKGREV=58   # this line's own revision
-SOURCE_EPOCH=1798106538   # -58's build of record (2026-12-24 10:02:18 UTC), kept when only docs change
+PKGREV=59   # this line's own revision
+SOURCE_EPOCH=1798123126   # -59's build of record (2026-12-24 14:38:46 UTC), kept when only docs change
 SUMMARY="Amix base system: boot helpers, the network set-up, the base config files"
-DESC="rc.subr and /etc/rc.conf, ifup/ifdown over /etc/inet/interfaces, dlpi-mac, the DHCP hook, the new inetinit, the device-node, mount (its guard against renumbered disks) and swap boot steps, the time sync (ntpsync), shutdown with its request to init seen through (initwait), the watcher that wakes a stalled run level change once (initwatch), the display set-up (xstart, with card probes), the file size limit of a login for what init starts (initlimit), man, /etc/amigaux-release (the release this system is), the stock /etc base files as conffiles, and /etc/group with the audio group and the sound device's node /dev/audio"
+DESC="rc.subr and /etc/rc.conf, ifup/ifdown over /etc/inet/interfaces, dlpi-mac, the DHCP hook, the new inetinit, the device-node, mount (its guard against renumbered disks) and swap boot steps, the time sync (ntpsync), shutdown with its request to init seen through (initwait), the watcher that wakes a stalled run level change once (initwatch), the correction of the stock init that it makes at installation (initfix), the display set-up (xstart, with card probes), the file size limit of a login for what init starts (initlimit), man, /etc/amigaux-release (the release this system is), the stock /etc base files as conffiles, and /etc/group with the audio group and the sound device's node /dev/audio"
 CATEGORY=system
 SET=base
 LICENSE=MIT
 STYLE=hooks
 TOOLCHAIN=gcc14
 ESSENTIAL=yes
-INSTALL_SCRIPTS="postinstall"   # the mount step's first record of the cards; a kept inittab
-SYSTEM_PATHS="/usr/amix/bin /usr/lib/amix /usr/lib/inet /usr/sbin/ifup /usr/sbin/ifdown /usr/sbin/dlpi-mac /usr/sbin/ntpsync /usr/sbin/initwait /usr/sbin/initwatch /usr/sbin/shutdown /sbin/shutdown /sbin/initlimit /dev/audio"
+INSTALL_SCRIPTS="postinstall preremove"   # the cards record, a kept inittab, the init correction; its undoing
+SYSTEM_PATHS="/usr/amix/bin /usr/lib/amix /usr/lib/inet /usr/sbin/ifup /usr/sbin/ifdown /usr/sbin/dlpi-mac /usr/sbin/ntpsync /usr/sbin/initwait /usr/sbin/initwatch /usr/sbin/initfix /usr/sbin/shutdown /sbin/shutdown /sbin/initlimit /dev/audio"
 # /etc/profile, /etc/inittab and /etc/default/login are built in stage from
 # the stock files: profile plus etc/profile.add, inittab plus the dlm line
 # and with /sbin/initlimit before the commands that start lasting processes

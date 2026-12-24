@@ -15,7 +15,7 @@ At a shutdown the console then shows nothing more, or
 and
 .B /sbin/rc0
 never starts, so the system never halts.
-In most such cases one SIGALRM signal to
+Often one SIGALRM signal to
 .B init
 lets it go on; the signal does nothing to an
 .B init
@@ -86,7 +86,9 @@ by then, wakes
 too.
 The shutdown then goes on as usual.
 .PP
-There is a rarer stall that the signal does not end.
+Some stalls the signal does not end; most of those
+.BR initfix (1M)
+prevents.
 When
 .B init
 has still started nothing 20 seconds after the signal, a second line,
@@ -139,6 +141,7 @@ line; they take effect at the next boot.
 where the lines are kept, as the boot steps' are.
 .SH SEE ALSO
 .BR init (1M),
+.BR initfix (1M),
 .BR initwait (1M),
 .BR shutdown (1M),
 .BR inittab (4)

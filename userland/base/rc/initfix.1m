@@ -1,0 +1,101 @@
+.\" initfix(1M) -- amix-base, MIT; see LICENSE at the top of the repository.
+.TH INITFIX 1M "24 December 2026" "amix-base"
+.SH NAME
+initfix \- correct the stock init so that a run-level change does not hang
+.SH SYNOPSIS
+.B initfix
+[
+.B \-f
+.I file
+]
+.BR status " | " apply " | " revert
+.SH DESCRIPTION
+The
+.B init
+of Amiga UNIX 2.1c can stop at a run-level change: the console shows
+.B "INIT: New run level: 0"
+(or another level) and nothing more happens; no
+.B rc
+script runs, and no signal to
+.B init
+helps.
+Its handler for messages on
+.B /etc/initpipe
+re-arms the handler for the death of its children at a moment when
+.B init
+has just started a child it has not recorded yet; the child is then
+forgotten, and
+.B init
+waits for it for ever.
+.B initfix apply
+corrects the handler (8 bytes; the file keeps its length) so that it puts
+back what it found.
+.PP
+.B initfix
+changes the file only when its SHA-256 is the one of the stock 2.1c
+.B init
+.RB ( apply )
+or of the corrected one
+.RB ( revert ),
+checks the SHA-256 of the result before it replaces the file, and replaces
+it by renaming a new copy over it, with the same owner and mode.
+.B apply
+keeps the stock file as
+.IB file .stock
+if there is none yet.
+The running
+.B init
+keeps the file it started from: the change takes effect at the next boot.
+.PP
+The installation of amix-base runs
+.B initfix apply
+once and says what it did: it corrects
+.B /sbin/init
+when that is the stock file, and leaves any other
+.B init
+as it is.
+When it made the change it notes so in
+.BR /etc/amix/initfix.applied ,
+and the removal of amix-base then runs
+.BR "initfix revert" ;
+a correction made by hand, or an
+.B init
+changed since, is left.
+The correction does not cover every stall of a run level change:
+.BR initwatch (1M)
+wakes the others.
+.SH OPTIONS
+.TP 12
+.BI \-f " file"
+the init to work on, instead of
+.BR /sbin/init :
+for example the one of a root mounted elsewhere.
+.TP
+.B status
+says whether the file is the stock init, the corrected one, or neither.
+.TP
+.B apply
+corrects the stock init.
+.TP
+.B revert
+makes the corrected init the stock one again.
+.SH EXIT STATUS
+0: done, or the file was already as asked; 1: the file is neither the stock
+nor the corrected init, and was not changed; 2: an error, and the file was not
+changed.
+.SH FILES
+.TP 20
+.B /sbin/init
+.TP
+.B /sbin/init.stock
+the stock init, kept by
+.B apply
+.TP
+.B /etc/amix/initfix.applied
+amix-base corrected
+.BR /sbin/init ;
+its removal reverts it
+.SH SEE ALSO
+.BR init (1M),
+.BR initwatch (1M),
+.BR inittab (4)

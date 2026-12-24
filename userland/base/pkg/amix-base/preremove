@@ -1,0 +1,17 @@
+#!/bin/sh
+# preremove -- amix-base: undo the correction of /sbin/init that this
+# package's postinstall made, and only that: the note it left says it made
+# it, and initfix revert changes the file only when it is exactly the
+# corrected one (initfix(1M)). A correction made by hand, or an init
+# changed since, is left as it is.
+C=${PKG_INSTALL_ROOT:-}/etc/amix/initfix.applied
+F=${PKG_INSTALL_ROOT:-}/usr/sbin/initfix
+[ -f $C ] || exit 0
+if [ -x $F ] && $F -f ${PKG_INSTALL_ROOT:-}/sbin/init revert > /dev/null 2>&1
+then
+	echo "amix-base: /sbin/init is the stock init again from the next boot (initfix(1M))"
+else
+	echo "amix-base: /sbin/init left as it is (initfix(1M))"
+fi
+rm -f $C
+exit 0
