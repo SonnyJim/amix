@@ -1,4 +1,4 @@
-.\" initfix(1M) -- this project's own, MIT (pkg/initfix).
+.\" initfix(1M) -- this project's own, MIT.
 .TH INITFIX 1M "2026-12-25" "Amiga UNIX" "Amix system tools"
 .SH NAME
 initfix \- correct the stock init so that a run-level change does not hang
@@ -55,12 +55,31 @@ stock 2.1c
 .BR init ,
 the earlier correction, or this correction),
 checks the SHA-256 of the result before it replaces the file, and replaces
-it by renaming a new copy over it, with the same owner and mode, so links to
-it (such as
+it by renaming a new copy over it, with the same owner and mode, so symbolic
+links to it (such as
 .B /etc/init
 and
 .BR /etc/telinit )
-stay as they are.
+lead to the new file.
+The stock
+.B /sbin/init
+is also a hard link of
+.BR /usr/sbin/init ;
+the rename breaks that link, and
+.B /usr/sbin/init
+keeps the stock file.
+Nothing starts from it: the kernel starts
+.BR /sbin/init ,
+and
+.BR shutdown (1M)
+runs
+.BR /sbin/init .
+.BR pkgchk (1M)
+reports the broken link
+.RB ( "/sbin/init pathname not properly linked to </usr/sbin/init>" ).
+.B revert
+does not make the hard link again either: it, too, renames a new copy over
+the file.
 .B apply
 keeps the stock file as
 .IB file .stock
@@ -101,6 +120,14 @@ changed.
 .B /sbin/init.stock
 the stock init, kept by
 .B apply
+.TP
+.B /usr/sbin/init
+a hard link of the stock
+.BR /sbin/init ;
+keeps the stock file after
+.B apply
 .SH SEE ALSO
 .BR init (1M),
+.BR initwatch (1M),
+.BR pkgchk (1M),
 .BR inittab (4)
