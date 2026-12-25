@@ -11,8 +11,13 @@ with `S`/`K` links) is standard SVR4 and stays as it is; `/etc/inittab` only
 gains the module loader's line, `/sbin/initlimit` before the commands
 that start lasting processes (a login's file size limit), and the two
 entries of `initwatch`, which wakes a stalled run-level change once. The installation
-corrects the stock `/sbin/init` itself (`initfix`, 8 bytes, only when the file is exactly the
-stock one), so that a run-level change no longer loses a child it has just started. What this directory
+corrects the stock `/sbin/init` itself (`initfix`, 28 bytes: its `/etc/initpipe` handler holds
+the signal for a child's death while it reads, instead of re-arming it), so that a run-level change
+no longer loses a child it has just started. It does so only when the file is exactly the stock one,
+or has the earlier 8-byte correction, which it replaces. It notes in `/etc/amix/initfix.applied` that
+it made the change, and removal undoes that change only: `/sbin/init` is linked to `/usr/sbin/init`
+again and `/sbin/init.stock` removed when it matches. Until then `pkgchk` reports `/sbin/init` as not
+properly linked to `/usr/sbin/init`. What this directory
 replaces is narrow: the stock network chain (`/etc/init.d/inetinit`,
 `/etc/inet/network-config`, `/etc/inet/rc.inet`), which only knows the A2065
 card, and the scattered scripts and settings the installer used to write

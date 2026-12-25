@@ -7,14 +7,20 @@
  * ends by installing init's SIGCLD handler.  When it runs inside one of init's own forks (where
  * SIGCLD is SIG_DFL until the child's pid is recorded), the new child can be reaped before it is
  * recorded, and init then waits for it forever: a run-level change stops after "New run level".
- * The correction (8 bytes, the file's length unchanged) makes the handler put back the
- * disposition it found.  initfix changes the file only when its SHA-256 is the stock one (apply)
- * or the corrected one (revert), checks the result's SHA-256 before it replaces the file, and
- * replaces it by rename, so a running init keeps the file it started from until the next boot.
- * apply keeps the stock file as <file>.stock.
+ * The correction (two places, 28 bytes, the file's length unchanged) makes the handler hold
+ * SIGCLD (sighold) instead of changing its disposition, and release it (sigrelse) at the end, so
+ * the disposition init set is never touched.  It replaces an earlier 8-byte correction, which put
+ * back the disposition it found but left a moment in which a signal could make init jump to
+ * address 0 on a 68060; initfix knows that form and replaces it too.
  *
- * Exit status: 0 done, or already in the state asked for; 1 the file is neither stock nor
- * corrected (nothing changed); 2 an error (nothing changed).
+ * initfix changes the file only when its SHA-256 is one of the three it knows (stock, earlier
+ * correction, correction), checks the result's SHA-256 before it replaces the file, and replaces
+ * it by rename, so a running init keeps the file it started from until the next boot.  apply keeps
+ * the stock file as <file>.stock if there is none yet; from the earlier correction it starts from
+ * <file>.stock when that is the exact stock init, else it undoes the 8 bytes.
+ *
+ * Exit status: 0 done, or already in the state asked for; 1 the file is none of the three
+ * (nothing changed); 2 an error (nothing changed).
  */
 #include <sys/types.h>
 #include <sys/stat.h>
@@ -26,17 +32,33 @@
 #include <unistd.h>
 
 #define LEN	31480L
-static const char *const STOCK = "9dcea83c74d8bf2994f17804dfd040639dd83c4c35fc2e6f0940037ba6bfb11b";
-static const char *const FIXED = "cda97b97181f9aacb9d3d8cfc8f66c92f32435b70689f9862660c852ef38a250";
+enum { STOCK, OLD, HR, NFORM };
+static const char *const SUM[NFORM] = {
+	"9dcea83c74d8bf2994f17804dfd040639dd83c4c35fc2e6f0940037ba6bfb11b",	/* stock 2.1c */
+	"cda97b97181f9aacb9d3d8cfc8f66c92f32435b70689f9862660c852ef38a250",	/* earlier 8-byte form */
+	"27d8d8ed78250e122a0d73303106d5ad4a59e5fd412d125ec5ddd8d7eeee1737",	/* hold/release */
+};
+static const char *const SAY[NFORM] = {
+	"stock 2.1c init, not corrected",
+	"stock 2.1c init, earlier 8-byte correction (to be replaced)",
+	"stock 2.1c init, corrected",
+};
+/* the two places, whole, in each form (text address = 0x80000000 + file offset) */
 static const struct {
 	long off;
 	int len;
-	unsigned char old[6], new[6];
+	unsigned char b[NFORM][16];
 } edit[2] = {
-	/* 0x80004416: addqw #8,%sp -> movel %a0,%sp@ (keep the disposition signal() returned) */
-	{ 17430, 2, { 0x50, 0x4f }, { 0x2e, 0x88 } },
-	/* 0x80004436: pea <SIGCLD handler> -> movel %sp@,%sp@-; nop; nop (put it back) */
-	{ 17462, 6, { 0x48, 0x79, 0x80, 0x00, 0x2f, 0xfe }, { 0x2f, 0x17, 0x4e, 0x71, 0x4e, 0x71 } },
+	/* 0x8000440a: signal(SIGCLD, SIG_DFL) -> sighold(SIGCLD); the 8-byte form only keeps the result */
+	{ 17418, 14, {
+		{ 0x42, 0xa7, 0x48, 0x78, 0x00, 0x12, 0x4e, 0xb9, 0x80, 0x00, 0x10, 0x80, 0x50, 0x4f },
+		{ 0x42, 0xa7, 0x48, 0x78, 0x00, 0x12, 0x4e, 0xb9, 0x80, 0x00, 0x10, 0x80, 0x2e, 0x88 },
+		{ 0x48, 0x78, 0x00, 0x12, 0x4e, 0xb9, 0x80, 0x00, 0x12, 0x24, 0x58, 0x4f, 0x4e, 0x71 } } },
+	/* 0x80004436: signal(SIGCLD, <SIGCLD handler>) -> sigrelse(SIGCLD); the 8-byte form passes the kept one */
+	{ 17462, 16, {
+		{ 0x48, 0x79, 0x80, 0x00, 0x2f, 0xfe, 0x48, 0x78, 0x00, 0x12, 0x4e, 0xb9, 0x80, 0x00, 0x10, 0x80 },
+		{ 0x2f, 0x17, 0x4e, 0x71, 0x4e, 0x71, 0x48, 0x78, 0x00, 0x12, 0x4e, 0xb9, 0x80, 0x00, 0x10, 0x80 },
+		{ 0x48, 0x78, 0x00, 0x12, 0x4e, 0xb9, 0x80, 0x00, 0x12, 0x38, 0x4e, 0x71, 0x4e, 0x71, 0x4e, 0x71 } } },
 };
 
 /* SHA-256 (FIPS 180-4) */
@@ -99,7 +121,56 @@ static void sha256(const unsigned char *p, long n, char out[65])
 }
 
 static const char *file = "/sbin/init";
-static unsigned char buf[LEN + 1];
+static unsigned char buf[LEN + 1], kbuf[LEN + 1];
+
+static int form(const unsigned char *p, long n)
+{
+	char sum[65];
+	int f;
+
+	if (n != LEN)
+		return -1;
+	sha256(p, n, sum);
+	for (f = 0; f < NFORM; f++)
+		if (strcmp(sum, SUM[f]) == 0)
+			return f;
+	return -1;
+}
+
+static long readall(const char *path, unsigned char *p, struct stat *st)
+{
+	int fd = open(path, O_RDONLY);
+	long n;
+
+	if (fd < 0)
+		return -1;
+	if (st && fstat(fd, st) < 0) {
+		close(fd);
+		return -1;
+	}
+	n = read(fd, p, (size_t)LEN + 1);
+	close(fd);
+	return n;
+}
+
+/* turn buf from form a into form b; 0 when the bytes and the result's SHA-256 are as expected */
+static int turn(int a, int b)
+{
+	int i;
+
+	for (i = 0; i < 2; i++)
+		if (memcmp(buf + edit[i].off, edit[i].b[a], (size_t)edit[i].len)) {
+			fprintf(stderr, "initfix: %s: unexpected bytes at %ld: not changed\n", file, edit[i].off);
+			return -1;
+		}
+	for (i = 0; i < 2; i++)
+		memcpy(buf + edit[i].off, edit[i].b[b], (size_t)edit[i].len);
+	if (form(buf, LEN) != b) {
+		fprintf(stderr, "initfix: %s: the result is not the expected file: not changed\n", file);
+		return -1;
+	}
+	return 0;
+}
 
 static int writeto(const char *path, const struct stat *st)
 {
@@ -121,11 +192,11 @@ static int writeto(const char *path, const struct stat *st)
 
 int main(int argc, char **argv)
 {
-	char sum[65], tmp[1024], keep[1024];
-	const char *want, *after, *cmd;
+	char tmp[1024], keep[1024];
+	const char *cmd;
 	struct stat st;
 	long n;
-	int fd, i, rev;
+	int f, to, rev;
 
 	if (argc > 2 && strcmp(argv[1], "-f") == 0)
 		file = argv[2], argc -= 2, argv += 2;
@@ -138,56 +209,41 @@ int main(int argc, char **argv)
 		fprintf(stderr, "initfix: %s: name too long\n", file);
 		return 2;
 	}
-	if ((fd = open(file, O_RDONLY)) < 0 || fstat(fd, &st) < 0) {
+	if ((n = readall(file, buf, &st)) < 0) {
 		fprintf(stderr, "initfix: %s: %s\n", file, strerror(errno));
 		return 2;
 	}
-	n = read(fd, buf, sizeof buf);
-	close(fd);
-	if (n == LEN)
-		sha256(buf, n, sum);
-	else
-		strcpy(sum, "-");
+	f = form(buf, n);
 	if (strcmp(cmd, "status") == 0) {
-		printf("%s: %s\n", file, strcmp(sum, STOCK) == 0 ? "stock 2.1c init, not corrected" :
-		    strcmp(sum, FIXED) == 0 ? "stock 2.1c init, corrected" : "not the stock 2.1c init");
-		return strcmp(sum, STOCK) && strcmp(sum, FIXED) ? 1 : 0;
+		printf("%s: %s\n", file, f < 0 ? "not the stock 2.1c init" : SAY[f]);
+		return f < 0 ? 1 : 0;
+	}
+	if (f < 0) {
+		fprintf(stderr, "initfix: %s is not the stock 2.1c init (%ld bytes): not changed\n", file, n);
+		return 1;
 	}
 	rev = strcmp(cmd, "revert") == 0;
-	want = rev ? FIXED : STOCK;
-	after = rev ? STOCK : FIXED;
-	if (strcmp(sum, after) == 0) {
+	to = rev ? STOCK : HR;
+	if (f == to) {
 		printf("%s: already %s\n", file, rev ? "the stock init" : "corrected");
 		return 0;
 	}
-	if (strcmp(sum, want) != 0) {
-		fprintf(stderr, "initfix: %s is not the stock 2.1c init (%ld bytes, sha256 %s): not changed\n",
-		    file, n, sum);
-		return 1;
-	}
-	for (i = 0; i < 2; i++) {
-		if (memcmp(buf + edit[i].off, rev ? edit[i].new : edit[i].old, (size_t)edit[i].len)) {
-			fprintf(stderr, "initfix: %s: unexpected bytes at %ld: not changed\n", file, edit[i].off);
-			return 2;
-		}
-		memcpy(buf + edit[i].off, rev ? edit[i].old : edit[i].new, (size_t)edit[i].len);
-	}
-	sha256(buf, LEN, sum);
-	if (strcmp(sum, after) != 0) {
-		fprintf(stderr, "initfix: the result's sha256 is %s, not %s: not changed\n", sum, after);
-		return 2;
-	}
 	sprintf(tmp, "%s.new", file);
 	sprintf(keep, "%s.stock", file);
-	if (!rev && access(keep, F_OK) != 0) {
-		for (i = 0; i < 2; i++)	/* the stock bytes back, for the kept copy */
-			memcpy(buf + edit[i].off, edit[i].old, (size_t)edit[i].len);
-		if (writeto(keep, &st) < 0) {
+	if (f == OLD && !rev && form(kbuf, readall(keep, kbuf, (struct stat *)0)) == STOCK)
+		memcpy(buf, kbuf, (size_t)LEN), f = STOCK;	/* the kept stock file */
+	if (rev) {
+		if (turn(f, STOCK) < 0)
+			return 2;
+	} else {
+		if (f == OLD && turn(OLD, STOCK) < 0)	/* undo the 8 bytes */
+			return 2;
+		if (access(keep, F_OK) != 0 && writeto(keep, &st) < 0) {	/* buf is the stock init here */
 			fprintf(stderr, "initfix: %s: %s: not changed\n", keep, strerror(errno));
 			return 2;
 		}
-		for (i = 0; i < 2; i++)
-			memcpy(buf + edit[i].off, edit[i].new, (size_t)edit[i].len);
+		if (turn(STOCK, HR) < 0)
+			return 2;
 	}
 	if (writeto(tmp, &st) < 0 || rename(tmp, file) < 0) {
 		fprintf(stderr, "initfix: %s: %s: not changed\n", tmp, strerror(errno));
@@ -196,6 +252,6 @@ int main(int argc, char **argv)
 	}
 	sync();
 	printf("%s: %s (sha256 %s); in use from the next boot\n", file,
-	    rev ? "the stock init again" : "corrected", after);
+	    rev ? "the stock init again" : "corrected", SUM[to]);
 	return 0;
 }
