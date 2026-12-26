@@ -35,7 +35,7 @@ static void release_lock(int fd, struct flock *lock)
     close(fd);
 }
 
-static int valid_token(const char *text, unsigned long max_length)
+static int valid_token(const char *text, unsigned long max_length, int allow_colon)
 {
     unsigned long i;
     unsigned char ch;
@@ -52,7 +52,8 @@ static int valid_token(const char *text, unsigned long max_length)
         if (!((ch >= 'a' && ch <= 'z') ||
               (ch >= 'A' && ch <= 'Z') ||
               (ch >= '0' && ch <= '9') ||
-              ch == '_' || ch == '-' || ch == '.'))
+              ch == '_' || ch == '-' || ch == '.' ||
+              (allow_colon && ch == ':')))
             return 0;
     }
 
@@ -95,7 +96,7 @@ int uae_config_set(const char *name, const char *value)
     if (uae_validate(0) != 0)
         return -1;
 
-    if (!valid_token(name, 63) || !valid_token(value, 127)) {
+    if (!valid_token(name, 63, 0) || !valid_token(value, 127, 1)) {
         report("ambtool: invalid configuration key or value token\n");
         return -1;
     }
