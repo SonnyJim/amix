@@ -467,6 +467,243 @@ int uae_config_get(
  * both the normal 512-byte scratch range (0x0100..0x02FF) and the additional
  * tail (0x0300..0x077F), as well as the temporary dispatcher stack.
  */
+
+/*
+ * Print every matching value for one configuration key.
+ *
+ * Operation 82 maintains a shared indexed-search cursor. Stage 1
+ * selects the exact key; stage 2 retrieves successive matching values.
+ */
+int uae_config_get_all(const char *name)
+{
+    int lock_fd;
+    int fd;
+    struct flock lock;
+    caddr_t mapping;
+    volatile unsigned char *board;
+
+    unsigned char saved_scratch[UAE_SCRATCH_SIZE];
+    unsigned char saved_stack[UAE_STACK_SIZE];
+
+    unsigned long name_length;
+    unsigned long i;
+    unsigned long index;
+    unsigned long length;
+    unsigned long entries;
+    unsigned long result;
+
+    int status = -1;
+
+    if (!uae_ready) {
+        report("ambtool: UAE interface has not been validated\n");
+        return -1;
+    }
+
+    if (name == 0) {
+        report("ambtool: invalid configuration key\n");
+        return -1;
+    }
+
+    name_length = 0;
+
+    while (name[name_length] != '\0') {
+        if (name[name_length] == '*') {
+            report("ambtool: wildcard is not allowed for config get\n");
+            return -1;
+        }
+
+        name_length++;
+
+        if (name_length > UAE_KEY_MAX) {
+            report("ambtool: configuration key is too long\n");
+            return -1;
+        }
+    }
+
+    if (name_length == 0) {
+        report("ambtool: configuration key cannot be empty\n");
+        return -1;
+    }
+
+    /*
+     * Operation 82's search cursor and UAE Board memory are shared.
+     * Use the same lock as config get and config list.
+     */
+    lock_fd = open("/tmp/ambtool.lock", O_CREAT | O_RDWR, 0600);
+
+    if (lock_fd < 0) {
+        report("ambtool: cannot open configuration lock file\n");
+        return -1;
+    }
+
+    lock.l_type = F_WRLCK;
+    lock.l_whence = SEEK_SET;
+    lock.l_start = 0;
+    lock.l_len = 0;
+    lock.l_pid = 0;
+
+    if (fcntl(lock_fd, F_SETLKW, &lock) < 0) {
+        report("ambtool: cannot acquire configuration lock\n");
+        close(lock_fd);
+        return -1;
+    }
+
+    fd = open("/dev/mem", O_RDWR);
+
+    if (fd < 0) {
+        report("ambtool: cannot open /dev/mem for UAE Board buffers\n");
+        release_lock(lock_fd, &lock);
+        return -1;
+    }
+
+    mapping = mmap(
+        (caddr_t)UAE_BOARD_PAGE,
+        UAE_BOARD_SIZE,
+        PROT_READ | PROT_WRITE,
+        MAP_SHARED | MAP_FIXED,
+        fd,
+        (off_t)UAE_BOARD_PAGE
+    );
+
+    close(fd);
+
+    if (mapping == (caddr_t)-1) {
+        report("ambtool: cannot map UAE Board scratch page\n");
+        release_lock(lock_fd, &lock);
+        return -1;
+    }
+
+    if (mapping != (caddr_t)UAE_BOARD_PAGE) {
+        report("ambtool: UAE Board mapping returned unexpected address\n");
+        release_lock(lock_fd, &lock);
+        return -1;
+    }
+
+    board = (volatile unsigned char *)mapping;
+
+    /* Preserve the shared scratch and temporary dispatcher stack. */
+    for (i = 0; i < UAE_SCRATCH_SIZE; i++)
+        saved_scratch[i] = board[UAE_SCRATCH_OFFSET + i];
+
+    for (i = 0; i < UAE_STACK_SIZE; i++)
+        saved_stack[i] = board[UAE_STACK_OFFSET + i];
+
+    /* Stage 1: initialise an exact-key indexed search. */
+    for (i = 0; i <= name_length; i++)
+        board[UAE_KEY_OFFSET + i] = (unsigned char)name[i];
+
+    board[UAE_EMPTY_OFFSET] = 0;
+
+    result = uae_calltrap6(
+        UAE_BOARD_STACK_TOP,
+        UAE_HOSTTOOLS_ENTRY,
+        82,
+        0xFFFFFFFFUL,
+        UAE_BOARD_PAGE + UAE_KEY_OFFSET,
+        0,
+        0,
+        0
+    );
+
+    if (result != 0xFFFFFFFFUL) {
+        report("ambtool: cannot initialise configuration search\n");
+        goto restore;
+    }
+
+    entries = 0;
+
+    /*
+     * Stage 2: retrieve every matching value by index.
+     * One extra index detects normal end-of-results.
+     */
+    for (index = 0; index <= UAE_CONFIG_LIST_MAX_ENTRIES; index++) {
+        for (i = 0; i < UAE_OUTPUT_SIZE; i++)
+            board[UAE_OUTPUT_OFFSET + i] = 0;
+
+        result = uae_calltrap6(
+            UAE_BOARD_STACK_TOP,
+            UAE_HOSTTOOLS_ENTRY,
+            82,
+            index,
+            UAE_BOARD_PAGE + UAE_EMPTY_OFFSET,
+            0,
+            UAE_BOARD_PAGE + UAE_OUTPUT_OFFSET,
+            UAE_OUTPUT_SIZE
+        );
+
+        if (result == 0xFFFFFFFFUL) {
+            if (index >= UAE_CONFIG_LIST_MAX_ENTRIES) {
+                report("ambtool: configuration key has too many values\n");
+                goto restore;
+            }
+
+            length = 0;
+
+            while (length < UAE_OUTPUT_SIZE &&
+                   board[UAE_OUTPUT_OFFSET + length] != 0)
+                length++;
+
+            if (length >= UAE_OUTPUT_SIZE) {
+                report("ambtool: configuration value is too long\n");
+                goto restore;
+            }
+
+            /* Emit key=value, preserving one line per occurrence. */
+            if (write_board_bytes(
+                    board + UAE_KEY_OFFSET, name_length) != 0 ||
+                write(1, "=", 1) != 1) {
+                report("ambtool: cannot write configuration key\n");
+                goto restore;
+            }
+
+            if (length > 0 &&
+                write_board_bytes(
+                    board + UAE_OUTPUT_OFFSET, length) != 0) {
+                report("ambtool: cannot write configuration value\n");
+                goto restore;
+            }
+
+            if (write(1, "\n", 1) != 1) {
+                report("ambtool: cannot write configuration newline\n");
+                goto restore;
+            }
+
+            entries++;
+            continue;
+        }
+
+        /*
+         * Amiberry returns zero when an indexed search reaches the end,
+         * provided at least one index has been requested.
+         */
+        if (result == 0 && index > 0) {
+            if (entries > 0) {
+                status = 0;
+            } else {
+                report("ambtool: configuration key has no values\n");
+            }
+            break;
+        }
+
+        if (index == 0)
+            report("ambtool: configuration key not found\n");
+        else
+            report("ambtool: configuration search failed\n");
+
+        break;
+    }
+
+restore:
+    for (i = 0; i < UAE_SCRATCH_SIZE; i++)
+        board[UAE_SCRATCH_OFFSET + i] = saved_scratch[i];
+
+    for (i = 0; i < UAE_STACK_SIZE; i++)
+        board[UAE_STACK_OFFSET + i] = saved_stack[i];
+
+    release_lock(lock_fd, &lock);
+    return status;
+}
+
 int uae_config_list(void)
 {
     int lock_fd;

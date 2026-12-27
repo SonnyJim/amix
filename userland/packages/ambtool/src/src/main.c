@@ -83,17 +83,7 @@ static int command_version(unsigned long version)
 
 static int command_config_get(const char *name)
 {
-    char value[256];
-
-    if (uae_config_get(name, value, sizeof(value)) != 0)
-        return 1;
-
-    write_text(1, name);
-    write_text(1, "=");
-    write_text(1, value);
-    write_text(1, "\n");
-
-    return 0;
+    return uae_config_get_all(name) == 0 ? 0 : 1;
 }
 
 static int command_config_set(const char *name, const char *value)

@@ -12,6 +12,7 @@ int uae_config_get(
 );
 
 int uae_config_list(void);
+int uae_config_get_all(const char *name);
 
 int uae_config_set(
     const char *name,
