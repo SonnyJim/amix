@@ -187,13 +187,13 @@ The `disk` command uses UAE resource operations and does **not** require `native
 
 - Amiberry **8.6.0** or later with the UAE Host Tools dispatcher enabled. (Only tested on 8.6.0 on Linux at this point)
 - AMIX running under that Amiberry instance.
-- For `get`, `put`, and `clip`: Amiberry's `native_code` preference must be enabled. `ambtool` verifies the live value before using HostShell operations.
+- For `get`, `put`, `clip` and `delete`: Amiberry's `native_code` preference must be enabled. `ambtool` verifies the live value before using HostShell operations.
 - For clipboard operations: the appropriate host clipboard backend (`wl-copy`/`wl-paste`, `xclip`, `xsel`, or `pbcopy`/`pbpaste`) must be available to the Amiberry process.
 - For disk operations: the selected floppy drive must exist in the current Amiberry configuration, and image paths must be readable by the Amiberry process.
 
 ## Implementation notes
 
-- UAE Host Tools dispatcher entry: `0x00F0FF60`.
+- The UAE Board is found by its AutoConfig identity (manufacturer 6502, product 1) in the Zorro II I/O area 0xE90000-0xEFFFFF. The Host Tools dispatcher entry is the address the board holds at offset 0x48, plus 0xFF60: `0x00F0FF60` with `uaeboard=min`, `0x00EBFF60` with `uaeboard=full_off` when the board is at 0xEA0000.
 - The supported dispatcher version is checked before any command-specific operation.
 - The file-copy and clipboard implementation uses guest-visible UAE Board RAM for all dispatcher arguments and data buffers; AMIX virtual addresses are not passed directly to the emulator.
 - The file-copy implementation uses a dedicated 4 KiB transfer page and preserves the existing guest scratch/stack page contents around each operation.

@@ -27,6 +27,10 @@ ambtool \- control selected Amiberry Host Tools functions from AMIX
 .RI [ force ]
 .br
 .B ambtool
+.B delete
+.I host-path
+.br
+.B ambtool
 .B clip
 .RI [ copy | -c ]
 .RI [ text ... ]
@@ -87,7 +91,7 @@ that was submitted; use
 .B config get
 afterward to verify the value Amiberry actually retained.
 .TP
-.B "ambtool config help"
+.B "ambtool config list"
 List the configuration options exposed by the running Amiberry build, one
 .I name=value
 entry per line, including each option's current value.  The list is generated
@@ -262,11 +266,10 @@ Inserting a different image first ejects the current image.  If the requested
 image cannot be loaded after the previous image has been ejected, the drive
 may be left empty.  The command controls emulator media only; it does not
 mount or interpret the disk filesystem inside AMIX.
+.SS delete
 .TP
-.B ambtool delete
-.I host-file
+.BI "ambtool delete " host-path
 Delete a regular file on the Amiberry host. Symbolic links and directories are refused. The path must be absolute or start with ~/; a relative path is refused. If the path does not exist, the command reports it and exits with status 1. Successful deletion is verified before the command returns.
-
 .SH REQUIREMENTS
 .IP \(bu 3
 An AMIX m68k guest running under Amiberry 8.6.0 or later with the UAE Host Tools
@@ -278,8 +281,9 @@ Root privileges in AMIX.  The dispatcher validation and UAE Board access use
 For
 .B get ,
 .B put ,
+.B clip ,
 and
-.BR clip ,
+.BR delete ,
 the Amiberry
 .B native_code
 preference must be enabled.  The program reads the live preference and
