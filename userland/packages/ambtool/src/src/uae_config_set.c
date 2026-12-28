@@ -1,9 +1,8 @@
 /*
+ * Based on Host-Tools, https://github.com/BlitterStudio/host-tools
+ * Copyright (C) 2020-2026 Dimitris Panokostas
+ * Ported to Amiga UNIX in 2026 by SonnyJim, with the help of an LLM.
  * SPDX-License-Identifier: GPL-3.0-or-later
- *
- * Developed for AMIX with AI assistance.
- * The Amiberry Host Tools implementation by Dimitris Panokostas
- * was consulted as a reference for the Host Tools interface and behaviour.
  */
 
 #include <sys/types.h>
@@ -13,10 +12,7 @@
 
 #include "uae.h"
 
-#define UAE_BOARD_PAGE        0x00EAF000UL
-#define UAE_BOARD_SIZE        0x1000UL
-#define UAE_BOARD_STACK_TOP   0x00EAF800UL
-#define UAE_HOSTTOOLS_ENTRY   0x00F0FF60UL
+#define UAE_PAGE_SIZE        0x1000UL
 
 #define UAE_COMMAND_OFFSET    0x0100UL
 #define UAE_COMMAND_MAX       255UL
@@ -88,6 +84,7 @@ int uae_config_set(const char *name, const char *value)
     struct flock lock;
     caddr_t mapping;
     volatile unsigned char *board;
+    uae_runtime runtime;
 
     unsigned char saved_scratch[UAE_SCRATCH_SIZE];
     unsigned char saved_stack[UAE_STACK_SIZE];
@@ -102,6 +99,9 @@ int uae_config_set(const char *name, const char *value)
     unsigned long result;
 
     if (uae_validate(0) != 0)
+        return -1;
+
+    if (uae_runtime_get(&runtime) != 0)
         return -1;
 
     if (!valid_token(name, 63, 0) || !valid_token(value, 127, 1)) {
@@ -173,18 +173,18 @@ int uae_config_set(const char *name, const char *value)
     }
 
     mapping = mmap(
-        (caddr_t)UAE_BOARD_PAGE,
-        UAE_BOARD_SIZE,
+        (caddr_t)runtime.board_page,
+        UAE_PAGE_SIZE,
         PROT_READ | PROT_WRITE,
         MAP_SHARED | MAP_FIXED,
         fd,
-        (off_t)UAE_BOARD_PAGE
+        (off_t)runtime.board_page
     );
 
     close(fd);
 
     if (mapping == (caddr_t)-1 ||
-        mapping != (caddr_t)UAE_BOARD_PAGE) {
+        mapping != (caddr_t)runtime.board_page) {
         report("ambtool: cannot map UAE Board scratch page\n");
         release_lock(lock_fd, &lock);
         return -1;
@@ -214,11 +214,11 @@ int uae_config_set(const char *name, const char *value)
      * and applies the option to changed_prefs.
      */
     result = uae_calltrap6(
-        UAE_BOARD_STACK_TOP,
-        UAE_HOSTTOOLS_ENTRY,
+        runtime.board_stack_top,
+        runtime.hosttools_entry,
         82,
         0xFFFFFFFFUL,
-        UAE_BOARD_PAGE + UAE_COMMAND_OFFSET,
+        runtime.board_page + UAE_COMMAND_OFFSET,
         0,
         0,
         0

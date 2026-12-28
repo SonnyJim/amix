@@ -1,9 +1,8 @@
 /*
+ * Based on Host-Tools, https://github.com/BlitterStudio/host-tools
+ * Copyright (C) 2020-2026 Dimitris Panokostas
+ * Ported to Amiga UNIX in 2026 by SonnyJim, with the help of an LLM.
  * SPDX-License-Identifier: GPL-3.0-or-later
- *
- * Developed for AMIX with AI assistance.
- * The Amiberry Host Tools implementation by Dimitris Panokostas
- * was consulted as a reference for the Host Tools interface and behaviour.
  */
 
 #include <sys/types.h>
@@ -21,7 +20,7 @@
  *
  * All pointers passed to the UAE dispatcher refer to UAE Board RAM.  The
  * temporary guest stack, command string and transfer buffer are kept inside
- * the writable UAE Board pages at 0x00EAE000 and 0x00EAF000.
+ * the writable UAE Board pages discovered through AutoConfig.
  * The first page holds the 4 KiB transfer buffer; the second retains
  * the command string and temporary guest stack.
  *
@@ -29,12 +28,8 @@
  * supported AMIX setup) and uses explicit file paths. Transfers are limited
  * to signed 32-bit file sizes and use 4 KiB chunks.
  */
-#define UAE_BOARD_PAGE          0x00EAF000UL
-#define UAE_BUFFER_PAGE         0x00EAE000UL
-#define UAE_BOARD_SIZE          0x00001000UL
-#define UAE_MAPPING_SIZE        (2UL * UAE_BOARD_SIZE)
-#define UAE_BOARD_STACK_TOP     0x00EAF800UL
-#define UAE_HOSTTOOLS_ENTRY     0x00F0FF60UL
+#define UAE_PAGE_SIZE          0x00001000UL
+#define UAE_MAPPING_SIZE        (2UL * UAE_PAGE_SIZE)
 
 #define UAE_COMMAND_OFFSET      0x0100UL
 #define UAE_COMMAND_SIZE        0x0600UL
@@ -63,6 +58,7 @@ struct copy_context {
     int lock_fd;
     int native_code_checked;
     struct flock lock;
+    uae_runtime runtime;
     volatile unsigned char *board;
     volatile unsigned char *buffer_board;
     unsigned char saved_command[UAE_COMMAND_SIZE];
@@ -167,6 +163,9 @@ static int copy_context_open(void)
     if (uae_require_native_code() != 0)
         return -1;
 
+    if (uae_runtime_get(&copy_ctx.runtime) != 0)
+        return -1;
+
     copy_ctx.lock_fd = open("/tmp/ambtool.lock", O_CREAT | O_RDWR, 0600);
     if (copy_ctx.lock_fd < 0) {
         copy_report("ambtool: cannot open UAE Board lock file\n");
@@ -195,16 +194,16 @@ static int copy_context_open(void)
     }
 
     mapping = mmap(
-        (caddr_t)UAE_BUFFER_PAGE,
+        (caddr_t)copy_ctx.runtime.buffer_page,
         UAE_MAPPING_SIZE,
         PROT_READ | PROT_WRITE,
         MAP_SHARED | MAP_FIXED,
         fd,
-        (off_t)UAE_BUFFER_PAGE
+        (off_t)copy_ctx.runtime.buffer_page
     );
     (void)close(fd);
 
-    if (mapping == (caddr_t)-1 || mapping != (caddr_t)UAE_BUFFER_PAGE) {
+    if (mapping == (caddr_t)-1 || mapping != (caddr_t)copy_ctx.runtime.buffer_page) {
         copy_report("ambtool: cannot map UAE Board transfer and scratch pages\n");
         copy_release_lock(copy_ctx.lock_fd, &copy_ctx.lock);
         copy_ctx.lock_fd = -1;
@@ -212,7 +211,7 @@ static int copy_context_open(void)
     }
 
     copy_ctx.buffer_board = (volatile unsigned char *)mapping;
-    copy_ctx.board = copy_ctx.buffer_board + UAE_BOARD_SIZE;
+    copy_ctx.board = copy_ctx.buffer_board + UAE_PAGE_SIZE;
 
     for (i = 0; i < UAE_COMMAND_SIZE; i++)
         copy_ctx.saved_command[i] = copy_ctx.board[UAE_COMMAND_OFFSET + i];
@@ -291,8 +290,8 @@ static unsigned long copy_dispatch(unsigned long operation,
         return 0;
     }
     return uae_calltrap6(
-        UAE_BOARD_STACK_TOP,
-        UAE_HOSTTOOLS_ENTRY,
+        copy_ctx.runtime.board_stack_top,
+        copy_ctx.runtime.hosttools_entry,
         operation,
         arg1,
         arg2,
@@ -309,7 +308,7 @@ static long copy_pipe_read(unsigned long handle, unsigned long size)
     result = copy_dispatch(
         UAE_HOST_READ,
         handle,
-        UAE_BUFFER_PAGE + UAE_BUFFER_OFFSET,
+        copy_ctx.runtime.buffer_page + UAE_BUFFER_OFFSET,
         size
     );
 
@@ -371,7 +370,7 @@ static int copy_pipe_open(const char *command, unsigned long *handle)
 
     result = copy_dispatch(
         UAE_HOST_OPEN_PIPE,
-        UAE_BOARD_PAGE + UAE_COMMAND_OFFSET,
+        copy_ctx.runtime.board_page + UAE_COMMAND_OFFSET,
         0,
         0
     );
@@ -1223,7 +1222,7 @@ int uae_copy_put(const char *source, const char *host_path, int force)
             written = (long)copy_dispatch(
                 UAE_HOST_WRITE,
                 handle,
-                UAE_BUFFER_PAGE + UAE_BUFFER_OFFSET + offset,
+                copy_ctx.runtime.buffer_page + UAE_BUFFER_OFFSET + offset,
                 chunk - offset
             );
 
@@ -1638,7 +1637,7 @@ static int copy_clip_from_fd(int input_fd, unsigned long file_size)
             written = (long)copy_dispatch(
                 UAE_HOST_WRITE,
                 handle,
-                UAE_BUFFER_PAGE + UAE_BUFFER_OFFSET + offset,
+                copy_ctx.runtime.buffer_page + UAE_BUFFER_OFFSET + offset,
                 chunk - offset
             );
 

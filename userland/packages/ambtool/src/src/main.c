@@ -1,9 +1,8 @@
 /*
+ * Based on Host-Tools, https://github.com/BlitterStudio/host-tools
+ * Copyright (C) 2020-2026 Dimitris Panokostas
+ * Ported to Amiga UNIX in 2026 by SonnyJim, with the help of an LLM.
  * SPDX-License-Identifier: GPL-3.0-or-later
- *
- * Developed for AMIX with AI assistance.
- * The Amiberry Host Tools implementation by Dimitris Panokostas
- * was consulted as a reference for the Host Tools interface and behaviour.
  */
 
 #include <unistd.h>

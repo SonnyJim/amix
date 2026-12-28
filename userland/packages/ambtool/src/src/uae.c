@@ -1,9 +1,8 @@
 /*
+ * Based on Host-Tools, https://github.com/BlitterStudio/host-tools
+ * Copyright (C) 2020-2026 Dimitris Panokostas
+ * Ported to Amiga UNIX in 2026 by SonnyJim, with the help of an LLM.
  * SPDX-License-Identifier: GPL-3.0-or-later
- *
- * Developed for AMIX with AI assistance.
- * The Amiberry Host Tools implementation by Dimitris Panokostas
- * was consulted as a reference for the Host Tools interface and behaviour.
  */
 
 #include <sys/types.h>
@@ -14,26 +13,33 @@
 #include "uae.h"
 
 /*
- * Initial supported environment:
+ * Dynamic UAE Board and Host Tools discovery.
  *
- *   Amiberry:          8.6.0
- *   RTAREA base:       0x00F00000
- *   Host Tools entry:  0x00F0FF60
- *   UAE Board base:    0x00EA0000
- *   UAE Board page:    0x00EAF000
- *
- * The RTAREA is mapped read/execute only.
- * The UAE Board page is mapped read/write only after version validation.
+ * The board is identified through its Zorro II AutoConfig ROM.
+ * The Host Tools base is obtained from the board's +0x48 pointer.
  */
+#define UAE_AUTOCONFIG_BASE         0x00E90000UL
+#define UAE_AUTOCONFIG_END          0x00EFFFFFUL
+#define UAE_AUTOCONFIG_STEP         0x00010000UL
+#define UAE_AUTOCONFIG_MAP_SIZE     0x00000080UL
 
-#define UAE_RTAREA_PAGE       0x00F0F000UL
-#define UAE_RTAREA_SIZE       0x00001000UL
-#define UAE_HOSTTOOLS_ENTRY   0x00F0FF60UL
-#define UAE_HOSTTOOLS_OFFSET  0x00000F60UL
+#define UAE_ZORRO_TYPE_MASK         0xC0UL
+#define UAE_ZORRO_TYPE_II           0xC0UL
+#define UAE_TARGET_MANUFACTURER     6502UL
+#define UAE_TARGET_PRODUCT          1UL
 
-#define UAE_BOARD_PAGE        0x00EAF000UL
-#define UAE_BOARD_SIZE        0x00001000UL
-#define UAE_BOARD_STACK_TOP   0x00EAF800UL
+#define UAE_BOARD_PAGE_OFFSET       0x0000F000UL
+#define UAE_BUFFER_PAGE_OFFSET      0x0000E000UL
+#define UAE_PAGE_SIZE               0x00001000UL
+#define UAE_BOARD_STACK_OFFSET      0x00000800UL
+
+#define UAE_HOSTTOOLS_ENTRY_OFFSET  0x0000FF60UL
+#define UAE_HOSTTOOLS_BASE_MIN      0x00E00000UL
+#define UAE_HOSTTOOLS_BASE_MAX      0x00FF0000UL
+
+
+
+
 
 #define UAE_SUPPORTED_VERSION 0x08060000UL
 
@@ -60,6 +66,7 @@ typedef int (*uae_calltrap_fn)(int, ...);
 
 static int uae_ready;
 static unsigned long uae_detected_version;
+static uae_runtime uae_runtime_info;
 
 static void write_text(int fd, const char *text)
 {
@@ -86,6 +93,188 @@ static void report(const char *message)
 {
     write_text(2, message);
 }
+
+/*
+ * Decode one logical AutoConfig byte.
+ *
+ * The two nibbles are taken from physical offsets n*4 and n*4+2.
+ * Every logical byte except er_Type is stored complemented.
+ */
+static unsigned char uae_autoconfig_byte(
+    const unsigned char *mem,
+    unsigned int n)
+{
+    unsigned char high;
+    unsigned char low;
+    unsigned char raw;
+
+    high = (unsigned char)((mem[n * 4] >> 4) & 0x0F);
+    low = (unsigned char)((mem[n * 4 + 2] >> 4) & 0x0F);
+    raw = (unsigned char)((high << 4) | low);
+
+    if (n == 0)
+        return raw;
+
+    return (unsigned char)(~raw & 0xFF);
+}
+
+
+static unsigned short uae_autoconfig_word(
+    const unsigned char *mem,
+    unsigned int n)
+{
+    return (unsigned short)(
+        ((unsigned short)uae_autoconfig_byte(mem, n) << 8) |
+        (unsigned short)uae_autoconfig_byte(mem, n + 1)
+    );
+}
+
+
+static unsigned long uae_read_be32(const unsigned char *bytes)
+{
+    return ((unsigned long)bytes[0] << 24) |
+           ((unsigned long)bytes[1] << 16) |
+           ((unsigned long)bytes[2] << 8) |
+           (unsigned long)bytes[3];
+}
+
+
+/*
+ * Validate a candidate AutoConfig ROM and identify the UAE Board.
+ * This follows the same basic empty-slot, type and reserved-byte
+ * checks used by lszorro.
+ */
+static int uae_is_target_board(const unsigned char *mem)
+{
+    unsigned int i;
+    int all_ff;
+    int all_zero;
+    unsigned char type;
+    unsigned char product;
+    unsigned short manufacturer;
+
+    all_ff = 1;
+    all_zero = 1;
+
+    for (i = 0; i < 16; i++) {
+        if (mem[i] != 0xFF)
+            all_ff = 0;
+
+        if (mem[i] != 0x00)
+            all_zero = 0;
+    }
+
+    if (all_ff || all_zero)
+        return 0;
+
+    type = uae_autoconfig_byte(mem, 0);
+
+    if ((type & UAE_ZORRO_TYPE_MASK) != UAE_ZORRO_TYPE_II)
+        return 0;
+
+    if (uae_autoconfig_byte(mem, 3) != 0x00)
+        return 0;
+
+    product = uae_autoconfig_byte(mem, 1);
+    manufacturer = uae_autoconfig_word(mem, 4);
+
+    return manufacturer == UAE_TARGET_MANUFACTURER &&
+           product == UAE_TARGET_PRODUCT;
+}
+
+
+/*
+ * Scan Zorro II I/O AutoConfig slots.
+ *
+ * The Host Tools pointer at board offset +0x48 is a normal
+ * big-endian 32-bit address, not an AutoConfig nibble field.
+ */
+static int uae_discover_runtime(int fd, uae_runtime *runtime)
+{
+    unsigned long base;
+    unsigned long board_base;
+    unsigned long hosttools_base;
+    unsigned int matches;
+    caddr_t mapping;
+    unsigned char *mem;
+
+    board_base = 0;
+    hosttools_base = 0;
+    matches = 0;
+
+    for (base = UAE_AUTOCONFIG_BASE;
+         base <= UAE_AUTOCONFIG_END;
+         base += UAE_AUTOCONFIG_STEP) {
+
+        mapping = mmap(
+            (caddr_t)0,
+            UAE_AUTOCONFIG_MAP_SIZE,
+            PROT_READ,
+            MAP_SHARED,
+            fd,
+            (off_t)base
+        );
+
+        if (mapping == (caddr_t)-1)
+            continue;
+
+        mem = (unsigned char *)mapping;
+
+        if (uae_is_target_board(mem)) {
+            matches++;
+            board_base = base;
+            hosttools_base = uae_read_be32(mem + 0x48);
+        }
+
+        (void)munmap(mapping, UAE_AUTOCONFIG_MAP_SIZE);
+    }
+
+    if (matches == 0) {
+        report("ambtool: UAE Board not found in Zorro II AutoConfig slots\n");
+        return -1;
+    }
+
+    if (matches != 1) {
+        report("ambtool: multiple UAE Boards found; refusing ambiguous discovery\n");
+        return -1;
+    }
+
+    /*
+     * Require an aligned pointer in the Amiga expansion/RTAREA
+     * region. The signature and version checks remain authoritative.
+     */
+    if ((hosttools_base & 0xFFFFUL) != 0 ||
+        hosttools_base < UAE_HOSTTOOLS_BASE_MIN ||
+        hosttools_base > UAE_HOSTTOOLS_BASE_MAX) {
+        report("ambtool: UAE Board returned an invalid Host Tools base pointer\n");
+        return -1;
+    }
+
+    runtime->board_base = board_base;
+    runtime->hosttools_base = hosttools_base;
+
+    runtime->board_page =
+        board_base + UAE_BOARD_PAGE_OFFSET;
+
+    runtime->buffer_page =
+        board_base + UAE_BUFFER_PAGE_OFFSET;
+
+    runtime->board_stack_top =
+        runtime->board_page + UAE_BOARD_STACK_OFFSET;
+
+    runtime->hosttools_entry =
+        hosttools_base + UAE_HOSTTOOLS_ENTRY_OFFSET;
+
+    runtime->rtarea_page =
+        runtime->hosttools_entry & ~0x0FFFUL;
+
+    runtime->hosttools_offset =
+        runtime->hosttools_entry - runtime->rtarea_page;
+
+    return 0;
+}
+
+
 
 /* Write bytes directly from the volatile UAE Board mapping. */
 static int write_board_bytes(const volatile unsigned char *data,
@@ -120,12 +309,11 @@ static int write_board_bytes(const volatile unsigned char *data,
 int uae_validate(unsigned long *version)
 {
     int fd;
-    off_t position;
-    int count;
-    unsigned char signature[4];
     caddr_t mapping;
+    unsigned char *hosttools;
     unsigned long result;
     uae_calltrap_fn calltrap;
+    uae_runtime runtime;
 
     if (uae_ready) {
         if (version != 0)
@@ -146,69 +334,68 @@ int uae_validate(unsigned long *version)
         return -1;
     }
 
-    position = lseek(fd, (off_t)UAE_HOSTTOOLS_ENTRY, 0);
-
-    if (position != (off_t)UAE_HOSTTOOLS_ENTRY) {
-        report("ambtool: cannot seek to UAE Host Tools entry\n");
-        close(fd);
+    /*
+     * Find the UAE Board and Host Tools location using read-only
+     * AutoConfig mappings. No writable board mapping occurs here.
+     */
+    if (uae_discover_runtime(fd, &runtime) != 0) {
+        (void)close(fd);
         return -1;
     }
 
-    count = (int)read(fd, signature, sizeof(signature));
-
-    if (count != 4 ||
-        signature[0] != 0xA0 ||
-        signature[1] != 0x0E ||
-        signature[2] != 0x4E ||
-        signature[3] != 0x75) {
-        report("ambtool: UAE Host Tools trap signature not found\n");
-        close(fd);
-        return -1;
-    }
-
+    /*
+     * Map the page containing the dynamically discovered dispatcher.
+     */
     mapping = mmap(
-        (caddr_t)UAE_RTAREA_PAGE,
-        UAE_RTAREA_SIZE,
+        (caddr_t)runtime.rtarea_page,
+        UAE_PAGE_SIZE,
         PROT_READ | PROT_EXEC,
         MAP_SHARED | MAP_FIXED,
         fd,
-        (off_t)UAE_RTAREA_PAGE
+        (off_t)runtime.rtarea_page
     );
 
-    close(fd);
+    (void)close(fd);
 
     if (mapping == (caddr_t)-1) {
-        report("ambtool: cannot map UAE RTAREA\n");
+        report("ambtool: cannot map discovered UAE Host Tools page\n");
         return -1;
     }
 
-    if (mapping != (caddr_t)UAE_RTAREA_PAGE) {
-        report("ambtool: RTAREA mapping returned unexpected address\n");
+    if (mapping != (caddr_t)runtime.rtarea_page) {
+        report("ambtool: Host Tools mapping returned an unexpected address\n");
         return -1;
     }
 
-    if (((unsigned char *)mapping)[UAE_HOSTTOOLS_OFFSET] != 0xA0 ||
-        ((unsigned char *)mapping)[UAE_HOSTTOOLS_OFFSET + 1] != 0x0E ||
-        ((unsigned char *)mapping)[UAE_HOSTTOOLS_OFFSET + 2] != 0x4E ||
-        ((unsigned char *)mapping)[UAE_HOSTTOOLS_OFFSET + 3] != 0x75) {
-        report("ambtool: mapped Host Tools signature check failed\n");
+    hosttools =
+        (unsigned char *)mapping + runtime.hosttools_offset;
+
+    if (hosttools[0] != 0xA0 ||
+        hosttools[1] != 0x0E ||
+        hosttools[2] != 0x4E ||
+        hosttools[3] != 0x75) {
+        report("ambtool: UAE Host Tools trap signature not found at discovered address\n");
         return -1;
     }
 
     /*
      * Operation zero is the only dispatcher operation permitted
-     * before version validation. It was verified with the normal
-     * AMIX process stack.
+     * before the supported version has been accepted.
      */
-    calltrap = (uae_calltrap_fn)UAE_HOSTTOOLS_ENTRY;
+    calltrap = (uae_calltrap_fn)runtime.hosttools_entry;
     result = (unsigned long)(*calltrap)(0);
 
-    if (result < UAE_SUPPORTED_VERSION) {
+    if (result != UAE_SUPPORTED_VERSION) {
         report("ambtool: unsupported Amiberry version; ");
         report("this build requires Amiberry 8.6.0\n");
         return -1;
     }
 
+    /*
+     * Publish the descriptor only after the trap signature and
+     * supported version have both been confirmed.
+     */
+    uae_runtime_info = runtime;
     uae_detected_version = result;
     uae_ready = 1;
 
@@ -217,6 +404,23 @@ int uae_validate(unsigned long *version)
 
     return 0;
 }
+
+int uae_runtime_get(uae_runtime *runtime)
+{
+    if (runtime == 0) {
+        report("ambtool: invalid UAE runtime descriptor destination\n");
+        return -1;
+    }
+
+    if (!uae_ready && uae_validate(0) != 0)
+        return -1;
+
+    *runtime = uae_runtime_info;
+    return 0;
+}
+
+
+
 
 /*
  * Release the inter-process lock protecting:
@@ -247,6 +451,7 @@ int uae_config_get(
     struct flock lock;
     caddr_t mapping;
     volatile unsigned char *board;
+    uae_runtime runtime;
 
     unsigned char saved_scratch[UAE_SCRATCH_SIZE];
     unsigned char saved_stack[UAE_STACK_SIZE];
@@ -262,6 +467,9 @@ int uae_config_get(
         report("ambtool: UAE interface has not been validated\n");
         return -1;
     }
+
+    if (uae_runtime_get(&runtime) != 0)
+        return -1;
 
     if (name == 0 || value == 0 || value_size < 2) {
         report("ambtool: invalid configuration query arguments\n");
@@ -325,12 +533,12 @@ int uae_config_get(
     }
 
     mapping = mmap(
-        (caddr_t)UAE_BOARD_PAGE,
-        UAE_BOARD_SIZE,
+        (caddr_t)runtime.board_page,
+        UAE_PAGE_SIZE,
         PROT_READ | PROT_WRITE,
         MAP_SHARED | MAP_FIXED,
         fd,
-        (off_t)UAE_BOARD_PAGE
+        (off_t)runtime.board_page
     );
 
     close(fd);
@@ -341,7 +549,7 @@ int uae_config_get(
         return -1;
     }
 
-    if (mapping != (caddr_t)UAE_BOARD_PAGE) {
+    if (mapping != (caddr_t)runtime.board_page) {
         report("ambtool: UAE Board mapping returned unexpected address\n");
         release_lock(lock_fd, &lock);
         return -1;
@@ -377,11 +585,11 @@ int uae_config_get(
      * A return of -1 indicates the requested key was found.
      */
     search_result = uae_calltrap6(
-        UAE_BOARD_STACK_TOP,
-        UAE_HOSTTOOLS_ENTRY,
+        runtime.board_stack_top,
+        runtime.hosttools_entry,
         82,
         0xFFFFFFFFUL,
-        UAE_BOARD_PAGE + UAE_KEY_OFFSET,
+        runtime.board_page + UAE_KEY_OFFSET,
         0,
         0,
         0
@@ -409,13 +617,13 @@ int uae_config_get(
      * The output buffer itself is checked below.
      */
     query_result = uae_calltrap6(
-        UAE_BOARD_STACK_TOP,
-        UAE_HOSTTOOLS_ENTRY,
+        runtime.board_stack_top,
+        runtime.hosttools_entry,
         82,
         0,
-        UAE_BOARD_PAGE + UAE_EMPTY_OFFSET,
+        runtime.board_page + UAE_EMPTY_OFFSET,
         0,
-        UAE_BOARD_PAGE + UAE_OUTPUT_OFFSET,
+        runtime.board_page + UAE_OUTPUT_OFFSET,
         value_size
     );
 
@@ -489,6 +697,7 @@ int uae_config_get_all(const char *name)
     struct flock lock;
     caddr_t mapping;
     volatile unsigned char *board;
+    uae_runtime runtime;
 
     unsigned char saved_scratch[UAE_SCRATCH_SIZE];
     unsigned char saved_stack[UAE_STACK_SIZE];
@@ -506,6 +715,9 @@ int uae_config_get_all(const char *name)
         report("ambtool: UAE interface has not been validated\n");
         return -1;
     }
+
+    if (uae_runtime_get(&runtime) != 0)
+        return -1;
 
     if (name == 0) {
         report("ambtool: invalid configuration key\n");
@@ -565,12 +777,12 @@ int uae_config_get_all(const char *name)
     }
 
     mapping = mmap(
-        (caddr_t)UAE_BOARD_PAGE,
-        UAE_BOARD_SIZE,
+        (caddr_t)runtime.board_page,
+        UAE_PAGE_SIZE,
         PROT_READ | PROT_WRITE,
         MAP_SHARED | MAP_FIXED,
         fd,
-        (off_t)UAE_BOARD_PAGE
+        (off_t)runtime.board_page
     );
 
     close(fd);
@@ -581,7 +793,7 @@ int uae_config_get_all(const char *name)
         return -1;
     }
 
-    if (mapping != (caddr_t)UAE_BOARD_PAGE) {
+    if (mapping != (caddr_t)runtime.board_page) {
         report("ambtool: UAE Board mapping returned unexpected address\n");
         release_lock(lock_fd, &lock);
         return -1;
@@ -603,11 +815,11 @@ int uae_config_get_all(const char *name)
     board[UAE_EMPTY_OFFSET] = 0;
 
     result = uae_calltrap6(
-        UAE_BOARD_STACK_TOP,
-        UAE_HOSTTOOLS_ENTRY,
+        runtime.board_stack_top,
+        runtime.hosttools_entry,
         82,
         0xFFFFFFFFUL,
-        UAE_BOARD_PAGE + UAE_KEY_OFFSET,
+        runtime.board_page + UAE_KEY_OFFSET,
         0,
         0,
         0
@@ -629,13 +841,13 @@ int uae_config_get_all(const char *name)
             board[UAE_OUTPUT_OFFSET + i] = 0;
 
         result = uae_calltrap6(
-            UAE_BOARD_STACK_TOP,
-            UAE_HOSTTOOLS_ENTRY,
+            runtime.board_stack_top,
+            runtime.hosttools_entry,
             82,
             index,
-            UAE_BOARD_PAGE + UAE_EMPTY_OFFSET,
+            runtime.board_page + UAE_EMPTY_OFFSET,
             0,
-            UAE_BOARD_PAGE + UAE_OUTPUT_OFFSET,
+            runtime.board_page + UAE_OUTPUT_OFFSET,
             UAE_OUTPUT_SIZE
         );
 
@@ -719,6 +931,7 @@ int uae_config_list(void)
     struct flock lock;
     caddr_t mapping;
     volatile unsigned char *board;
+    uae_runtime runtime;
 
     unsigned char saved_scratch[UAE_SCRATCH_SIZE];
     unsigned char saved_tail[UAE_CONFIG_LIST_TAIL_SIZE];
@@ -736,6 +949,9 @@ int uae_config_list(void)
         report("ambtool: UAE interface has not been validated\n");
         return -1;
     }
+
+    if (uae_runtime_get(&runtime) != 0)
+        return -1;
 
     lock_fd = open("/tmp/ambtool.lock", O_CREAT | O_RDWR, 0600);
 
@@ -765,12 +981,12 @@ int uae_config_list(void)
     }
 
     mapping = mmap(
-        (caddr_t)UAE_BOARD_PAGE,
-        UAE_BOARD_SIZE,
+        (caddr_t)runtime.board_page,
+        UAE_PAGE_SIZE,
         PROT_READ | PROT_WRITE,
         MAP_SHARED | MAP_FIXED,
         fd,
-        (off_t)UAE_BOARD_PAGE
+        (off_t)runtime.board_page
     );
 
     close(fd);
@@ -781,7 +997,7 @@ int uae_config_list(void)
         return -1;
     }
 
-    if (mapping != (caddr_t)UAE_BOARD_PAGE) {
+    if (mapping != (caddr_t)runtime.board_page) {
         report("ambtool: UAE Board mapping returned unexpected address\n");
         release_lock(lock_fd, &lock);
         return -1;
@@ -807,11 +1023,11 @@ int uae_config_list(void)
         board[UAE_OUTPUT_OFFSET + i] = 0;
 
     result = uae_calltrap6(
-        UAE_BOARD_STACK_TOP,
-        UAE_HOSTTOOLS_ENTRY,
+        runtime.board_stack_top,
+        runtime.hosttools_entry,
         82,
         0xFFFFFFFFUL,
-        UAE_BOARD_PAGE + UAE_KEY_OFFSET,
+        runtime.board_page + UAE_KEY_OFFSET,
         0,
         0,
         0
@@ -831,13 +1047,13 @@ int uae_config_list(void)
             board[UAE_OUTPUT_OFFSET + i] = 0;
 
         result = uae_calltrap6(
-            UAE_BOARD_STACK_TOP,
-            UAE_HOSTTOOLS_ENTRY,
+            runtime.board_stack_top,
+            runtime.hosttools_entry,
             82,
             index,
-            UAE_BOARD_PAGE + UAE_EMPTY_OFFSET,
+            runtime.board_page + UAE_EMPTY_OFFSET,
             0,
-            UAE_BOARD_PAGE + UAE_OUTPUT_OFFSET,
+            runtime.board_page + UAE_OUTPUT_OFFSET,
             UAE_CONFIG_LIST_OUTPUT_SIZE
         );
 

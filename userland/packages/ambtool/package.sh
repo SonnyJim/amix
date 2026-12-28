@@ -10,6 +10,7 @@ CATEGORY=utility
 SET=extra
 
 LICENSE=GPL-3.0-or-later
+COPYRIGHT="2020-2026 Dimitris Panokostas; Amiga UNIX port 2026 SonnyJim"
 
 STYLE=make
 TOOLCHAIN=gcc14

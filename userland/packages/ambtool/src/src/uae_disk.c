@@ -1,9 +1,8 @@
 /*
+ * Based on Host-Tools, https://github.com/BlitterStudio/host-tools
+ * Copyright (C) 2020-2026 Dimitris Panokostas
+ * Ported to Amiga UNIX in 2026 by SonnyJim, with the help of an LLM.
  * SPDX-License-Identifier: GPL-3.0-or-later
- *
- * Developed for AMIX with AI assistance.
- * The Amiberry Host Tools implementation by Dimitris Panokostas
- * was consulted as a reference for the Host Tools interface and behaviour.
  */
 
 #include <sys/types.h>
@@ -17,10 +16,7 @@
 
 #include "uae.h"
 
-#define UAE_BOARD_PAGE          0x00EAF000UL
-#define UAE_BOARD_SIZE          0x00001000UL
-#define UAE_BOARD_STACK_TOP     0x00EAF800UL
-#define UAE_HOSTTOOLS_ENTRY     0x00F0FF60UL
+#define UAE_PAGE_SIZE          0x00001000UL
 
 #define DISK_DATA_OFFSET        0x0100UL
 #define DISK_STACK_OFFSET       0x07C0UL
@@ -52,6 +48,7 @@ typedef char disk_state_size_check[(sizeof(disk_uae_state) == DISK_STATE_SIZE) ?
 struct disk_context {
     int lock_fd;
     struct flock lock;
+    uae_runtime runtime;
     volatile unsigned char *board;
     unsigned char saved_data[DISK_STATE_SIZE];
     unsigned char saved_stack[DISK_STACK_SIZE];
@@ -230,6 +227,9 @@ static int disk_context_open(void)
     if (uae_validate(0) != 0)
         return -1;
 
+    if (uae_runtime_get(&disk_ctx.runtime) != 0)
+        return -1;
+
     disk_ctx.lock_fd = open("/tmp/ambtool.lock", O_CREAT | O_RDWR, 0600);
     if (disk_ctx.lock_fd < 0) {
         disk_report("ambtool: cannot open UAE Board lock file\n");
@@ -256,16 +256,16 @@ static int disk_context_open(void)
     }
 
     mapping = mmap(
-        (caddr_t)UAE_BOARD_PAGE,
-        UAE_BOARD_SIZE,
+        (caddr_t)disk_ctx.runtime.board_page,
+        UAE_PAGE_SIZE,
         PROT_READ | PROT_WRITE,
         MAP_SHARED | MAP_FIXED,
         fd,
-        (off_t)UAE_BOARD_PAGE
+        (off_t)disk_ctx.runtime.board_page
     );
     (void)close(fd);
 
-    if (mapping == (caddr_t)-1 || mapping != (caddr_t)UAE_BOARD_PAGE) {
+    if (mapping == (caddr_t)-1 || mapping != (caddr_t)disk_ctx.runtime.board_page) {
         disk_report("ambtool: cannot map UAE Board disk-control page\n");
         disk_release_lock();
         return -1;
@@ -304,8 +304,8 @@ static unsigned long disk_dispatch(unsigned long operation,
                                    unsigned long arg2)
 {
     return uae_calltrap6(
-        UAE_BOARD_STACK_TOP,
-        UAE_HOSTTOOLS_ENTRY,
+        disk_ctx.runtime.board_stack_top,
+        disk_ctx.runtime.hosttools_entry,
         operation,
         arg1,
         arg2,
@@ -321,7 +321,7 @@ static int disk_read_state(disk_uae_state *state)
     unsigned long i;
     unsigned char *destination = (unsigned char *)state;
 
-    result = disk_dispatch(1, UAE_BOARD_PAGE + DISK_DATA_OFFSET, 0);
+    result = disk_dispatch(1, disk_ctx.runtime.board_page + DISK_DATA_OFFSET, 0);
     if (result != 1) {
         disk_report("ambtool: Amiberry could not report floppy drive state\n");
         return -1;
@@ -379,7 +379,7 @@ static int disk_set_image(int drive, const char *path)
 
     result = disk_dispatch(
         5,
-        UAE_BOARD_PAGE + DISK_DATA_OFFSET,
+        disk_ctx.runtime.board_page + DISK_DATA_OFFSET,
         (unsigned long)drive
     );
 
