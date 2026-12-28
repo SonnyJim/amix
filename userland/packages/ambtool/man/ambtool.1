@@ -89,7 +89,11 @@ Read an Amiberry configuration preference and print it as
 Set an Amiberry configuration preference.  The command reports the value
 that was submitted; use
 .B config get
-afterward to verify the value Amiberry actually retained.
+afterward to verify the value Amiberry actually retained.  Amiberry reports
+success for an unknown name too, so the command exits with status 0 for a
+misspelt name.  A new value may take a moment to show in
+.BR "config get" ,
+because Amiberry applies it at its next preferences update.
 .TP
 .B "ambtool config list"
 List the configuration options exposed by the running Amiberry build, one

@@ -44,7 +44,7 @@ ambtool config set cpu_throttle -5.0
 ambtool config set cpu_threaded true
 ```
 
-The `config` command uses Amiberry's configuration interface. A successful `set` is not a substitute for a subsequent `get` when verifying a preference; read the value back to confirm what Amiberry accepted.
+The `config` command uses Amiberry's configuration interface. A successful `set` is not a substitute for a subsequent `get` when verifying a preference; read the value back to confirm what Amiberry accepted. Amiberry also reports success for a name it does not know, so `set` exits with status 0 for a misspelt name; `get` of that name then fails. A changed value can take a moment to show in `get`, because Amiberry applies it at its next preferences update.
 
 
 Run `ambtool config list` to list the configuration options exposed by the
