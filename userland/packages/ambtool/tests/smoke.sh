@@ -11,7 +11,7 @@
 # Without AMBTOOL_SMOKE_DISK_DRIVE, the first physical empty drive is used.
 # Occupied drives and entries reporting "(no drive)" are never selected.
 #
-# Native code is enabled for host-facing tests and disabled during cleanup.
+# The original native_code setting is saved and restored after host-facing tests.
 
 AMBTOOL=${AMBTOOL-/opt/amix/bin/ambtool}
 HOST_BASE=${AMBTOOL_SMOKE_HOST_BASE-/tmp/ambtool-smoke-host.$$}
@@ -29,7 +29,8 @@ DISK_INSERTED=no
 HOST_FILE_CREATED=no
 HOST_ADF_CREATED=no
 
-HOST_CODE_CHANGE_ATTEMPTED=no
+NATIVE_CODE_ORIGINAL=
+NATIVE_CODE_ORIGINAL_VALID=no
 HOST_CODE_ENABLED=no
 
 pass()
@@ -153,85 +154,129 @@ disk_state()
         DISK_STATE=QUERY_FAILED
     fi
 }
+# Read and validate the current native_code setting.
+# Only the values accepted by ambtool's Host Tools guard are accepted.
+read_native_code_setting()
+{
+    if "$AMBTOOL" config get native_code \
+        >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"
+    then
+        NATIVE_CODE_VALUE=`sed \
+            -e 's/^[^=:]*[=:][  ]*//' \
+            -e 's/[  ]*$//' "$TMP_DIR/stdout" |
+            tr 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 'abcdefghijklmnopqrstuvwxyz'`
+
+        case "$NATIVE_CODE_VALUE" in
+            true|false)
+                return 0
+                ;;
+        esac
+    fi
+
+    return 1
+}
+
+
 enable_host_code()
 {
-    HOST_CODE_CHANGE_ATTEMPTED=yes
+    # Snapshot the setting before making any changes.
+    if read_native_code_setting; then
+        NATIVE_CODE_ORIGINAL=$NATIVE_CODE_VALUE
+        NATIVE_CODE_ORIGINAL_VALID=yes
+    else
+        fail 'could not read the original native_code setting; leaving it unchanged'
+        return 1
+    fi
 
+    case "$NATIVE_CODE_ORIGINAL" in
+        true)
+            HOST_CODE_ENABLED=yes
+            pass 'native_code was already enabled; original setting saved'
+            return 0
+            ;;
+
+        false)
+            :
+            ;;
+
+        *)
+            fail "unexpected original native_code value: $NATIVE_CODE_ORIGINAL"
+            return 1
+            ;;
+    esac
+
+    # Only enable it when it was originally disabled.
     if "$AMBTOOL" config set native_code true \
         >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"
     then
-        pass 'config set native_code true'
+        :
     else
         fail 'config set native_code true'
         return 1
     fi
 
-    if "$AMBTOOL" config get native_code \
-        >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"
-    then
-        NATIVE_CODE_VALUE=`sed \
-            -e 's/^[^=:]*[=:][  ]*//' \
-            -e 's/[  ]*$//' "$TMP_DIR/stdout" |
-            tr 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 'abcdefghijklmnopqrstuvwxyz'`
-
+    if read_native_code_setting; then
         case "$NATIVE_CODE_VALUE" in
-            true|yes|1|on)
+            true)
                 HOST_CODE_ENABLED=yes
                 pass 'config get confirms native_code is enabled'
                 return 0
                 ;;
-            *)
-                fail "native_code enable verification (reported: $NATIVE_CODE_VALUE)"
-                return 1
-                ;;
         esac
-    else
-        fail 'config get native_code after enabling'
-        return 1
     fi
+
+    fail 'could not verify native_code after enabling'
+    return 1
 }
 
-disable_host_code()
+
+restore_native_code()
 {
-    if [ "$HOST_CODE_CHANGE_ATTEMPTED" != yes ]; then
+    if [ "$NATIVE_CODE_ORIGINAL_VALID" != yes ]; then
         return 0
     fi
 
-    printf '%s\n' 'CLEANUP: disabling native code execution'
+    printf 'CLEANUP: restoring native_code to its original setting (%s)\n' \
+        "$NATIVE_CODE_ORIGINAL"
 
-    if "$AMBTOOL" config set native_code false \
+    # Avoid changing the setting if it is already at its original value.
+    if read_native_code_setting; then
+        if [ "$NATIVE_CODE_VALUE" = "$NATIVE_CODE_ORIGINAL" ]; then
+            case "$NATIVE_CODE_ORIGINAL" in
+                true) HOST_CODE_ENABLED=yes ;;
+                false) HOST_CODE_ENABLED=no ;;
+            esac
+
+            pass "native_code remains at its original setting ($NATIVE_CODE_ORIGINAL)"
+            return 0
+        fi
+    fi
+
+    # Restore even if enabling previously returned an error: Amiberry
+    # might have applied the setting before the command failed.
+    if "$AMBTOOL" config set native_code "$NATIVE_CODE_ORIGINAL" \
         >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"
     then
         :
     else
-        fail 'config set native_code false during cleanup'
+        fail "could not restore native_code to $NATIVE_CODE_ORIGINAL"
         return 1
     fi
 
-    if "$AMBTOOL" config get native_code \
-        >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"
-    then
-        NATIVE_CODE_VALUE=`sed \
-            -e 's/^[^=:]*[=:][  ]*//' \
-            -e 's/[  ]*$//' "$TMP_DIR/stdout" |
-            tr 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 'abcdefghijklmnopqrstuvwxyz'`
+    if read_native_code_setting; then
+        if [ "$NATIVE_CODE_VALUE" = "$NATIVE_CODE_ORIGINAL" ]; then
+            case "$NATIVE_CODE_ORIGINAL" in
+                true) HOST_CODE_ENABLED=yes ;;
+                false) HOST_CODE_ENABLED=no ;;
+            esac
 
-        case "$NATIVE_CODE_VALUE" in
-            false|no|0|off)
-                HOST_CODE_ENABLED=no
-                HOST_CODE_CHANGE_ATTEMPTED=no
-                pass 'native_code is disabled after host operations'
-                return 0
-                ;;
-            *)
-                fail "native_code disable verification (reported: $NATIVE_CODE_VALUE)"
-                return 1
-                ;;
-        esac
-    else
-        fail 'config get native_code after disabling'
-        return 1
+            pass "native_code restored to its original setting ($NATIVE_CODE_ORIGINAL)"
+            return 0
+        fi
     fi
+
+    fail "native_code restoration verification failed (expected: $NATIVE_CODE_ORIGINAL)"
+    return 1
 }
 
 # Eject only if the drive still contains our exact temporary image.
@@ -375,8 +420,8 @@ cleanup()
         fi
     fi
 
-    # Host operations must finish before Native Code is disabled.
-    if disable_host_code; then
+    # Restore the native_code setting found before the tests.
+    if restore_native_code; then
         :
     else
         CLEANUP_STATUS=1
@@ -887,7 +932,7 @@ if [ "$FAIL_COUNT" -eq 0 ]; then
 fi
 
 # Restore the clipboard, safely eject our image if it remains mounted,
-# and disable native code before printing the final summary.
+# and restore native_code to its original setting before the final summary.
 trap '' 0
 
 if cleanup; then
