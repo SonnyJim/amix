@@ -36,13 +36,13 @@ HOST_CODE_ENABLED=no
 pass()
 {
     PASS_COUNT=`expr "$PASS_COUNT" + 1`
-    printf 'PASS: %s\n' "$1"
+    printf 'RES ok %s\n' "$1"
 }
 
 fail()
 {
     FAIL_COUNT=`expr "$FAIL_COUNT" + 1`
-    printf 'FAIL: %s\n' "$1"
+    printf 'RES FAIL %s\n' "$1"
 
     if [ -f "$TMP_DIR/stdout" ]; then
         sed -n '1,80p' "$TMP_DIR/stdout"
@@ -56,7 +56,7 @@ fail()
 skip()
 {
     SKIP_COUNT=`expr "$SKIP_COUNT" + 1`
-    printf 'SKIP: %s\n' "$1"
+    printf 'RES SKIP %s\n' "$1"
 }
 
 run_ok()
@@ -499,7 +499,22 @@ else
     fail "ambtool executable not found or not executable: $AMBTOOL"
 fi
 
+# Without root, or without the UAE Board (a real Amiga, or Amiberry
+# with uaeboard=disabled), there is nothing to test: one SKIP, status 0.
+HOST_TOOLS=yes
 if [ "$FAIL_COUNT" -eq 0 ]; then
+    if "$AMBTOOL" version >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"; then
+        :
+    elif grep 'root privileges are required' "$TMP_DIR/stderr" >/dev/null 2>&1; then
+        skip 'all tests: ambtool needs root for /dev/mem'
+        HOST_TOOLS=no
+    elif grep 'UAE Board not found' "$TMP_DIR/stderr" >/dev/null 2>&1; then
+        skip 'all tests: no UAE Board (not Amiberry, or uaeboard=disabled)'
+        HOST_TOOLS=no
+    fi
+fi
+
+if [ "$FAIL_COUNT" -eq 0 ] && [ "$HOST_TOOLS" = yes ]; then
     # Version detection and minimum-version gate.
     run_ok 'version detection' "$AMBTOOL" version
 
@@ -966,8 +981,10 @@ printf '\nSummary: %s passed, %s failed, %s skipped\n' \
 
 if [ "$FAIL_COUNT" -eq 0 ]; then
     FINAL_STATUS=0
+    printf 'RES smoke PASS\n'
 else
     FINAL_STATUS=1
+    printf 'RES smoke FAIL %s\n' "$FAIL_COUNT"
 fi
 
 printf 'Smoke test exit status: %s\n' "$FINAL_STATUS"
