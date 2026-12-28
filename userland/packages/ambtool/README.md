@@ -208,6 +208,6 @@ Disk drive listing was exercised in Amiberry and DF0 was confirmed to read a com
 
 ## Acknowledgements
 
-ambtool was developed for AMIX by SonnyJim with AI assistance. The Amiberry Host Tools implementation by Dimitris Panokostas was consulted as a reference for the Host Tools interface and behaviour. This acknowledgement recognises the upstream reference and does not claim that Dimitris authored or owns ambtool.
+ambtool is a port of Host-Tools, <https://github.com/BlitterStudio/host-tools>, Copyright (C) 2020-2026 Dimitris Panokostas. It was ported to Amiga UNIX in 2026 by SonnyJim, with the help of an LLM. It is licensed under the GNU General Public License version 3 or (at your option) any later version (`GPL-3.0-or-later`); the full licence is installed as `/opt/amix/doc/ambtool/LICENSE`.
 
 
