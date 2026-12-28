@@ -2,19 +2,17 @@
 
 `ambtool` is a small AMIX command-line companion for the **Amiberry Host Tools** interface. It runs inside AMIX and uses Amiberry's UAE Host Tools dispatcher to inspect and change emulator configuration, transfer files between AMIX and the emulator host, access the host clipboard, and control emulated floppy drives.
 
-The project is a focused AMIX/m68k port of selected Host Tools functionality. It is based on the Host Tools project and its UAE resource / Host Tools dispatcher interfaces, rather than being a port of the complete AmigaOS installer, drivers, or libraries.  Currently not every feature of Host Tools is supported.
+The project is a focused AMIX/m68k port of selected Host Tools functionality. It is based on the Host Tools project and its UAE resource / Host Tools dispatcher interfaces, rather than being a port of the complete AmigaOS installer, drivers, or libraries.  Currently not every feature of Host Tools is supported.  Currently tested with **Amiberry 8.6.0** but should work with any version with host tool support.
 
 - Reference: <https://github.com/BlitterStudio/host-tools>
-- Emulator target currently supported: **Amiberry 8.6.0**
-- Target OS / ABI: **AMIX (m68k, SVR4)**
 - Install prefix used by the AMIX package: `/opt/amix`
 - Licence: **GNU GPL version 3 or later (`GPL-3.0-or-later`)**
 
-Every invocation validates the Host Tools dispatcher before doing command-specific work. The current port intentionally fails closed when the dispatcher is missing or is not the supported Amiberry 8.6.0 version.  You may need to add the following to your Amiberry config to get the host tool interface to be available:
+Every invocation validates the Host Tools dispatcher before doing command-specific work. The current port intentionally fails closed when the dispatcher is missing or the emulator version is not >=8.6.0.  You may need to add the following to your Amiberry config to get the host tool interface to be available:
 
 ```
 boot_rom_uae=min
-uaeboard=min
+uaeboard=full_off
 ```
 
 ## Commands
@@ -29,7 +27,7 @@ ambtool version
 
 ### Configuration
 
-Read or set an Amiberry configuration preference:
+Read or set an Amiberry configuration preference.  It is important to note that not every configuration change can happen dynamically within the emulator, some values can only be set during emulator startup.  The examples given are known to work, otherwise YMMV.
 
 ```sh
 ambtool config get <name>
@@ -174,32 +172,6 @@ The `disk` command uses UAE resource operations and does **not** require `native
 - For `get`, `put`, and `clip`: Amiberry's `native_code` preference must be enabled. `ambtool` verifies the live value before using HostShell operations.
 - For clipboard operations: the appropriate host clipboard backend (`wl-copy`/`wl-paste`, `xclip`, `xsel`, or `pbcopy`/`pbpaste`) must be available to the Amiberry process.
 - For disk operations: the selected floppy drive must exist in the current Amiberry configuration, and image paths must be readable by the Amiberry process.
-
-## Building
-
-There are two related build paths: a direct cross-build of the developer checkout, and the normal AMIX package build. For a distributable AMIX package, use the AMIX build system; the standalone Makefile is the build recipe used by that system.
-
-### Direct cross-build in the pinned AMIX toolchain container
-
-The project is built with the GCC 14 m68k cross-toolchain and the matching `amix-system` headers/libraries. From the project root on the Linux build host:
-
-```sh
-PROJECT="$HOME/src/ambtool"
-AMIX_SYSTEM="$HOME/src/amix-system"
-IMAGE_ID="sha256:8a55a400143d78ba424d8900447e3297ab1465172b328197705837baa10267cd"
-
-docker run --rm \
-    -v "$PROJECT:/work/ambtool" \
-    -v "$AMIX_SYSTEM:/work/amix-system:ro" \
-    -w /work/ambtool \
-    --entrypoint /bin/sh "$IMAGE_ID" -c '
-        CC=/opt/amix/gcc14-cross-amix/build/prefix/bin/m68k-elf-gcc
-        make clean
-        make CC="$CC" SYSTEM_ROOT=/work/amix-system
-    '
-```
-
-The resulting executable is `build/ambtool`. The Makefile uses AMIX's `crt0.o`, the target `libc.so.1`, and GCC's `libgcc.a`; it does not use host startup objects or a host libc.
 
 ## Implementation notes
 
