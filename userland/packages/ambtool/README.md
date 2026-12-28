@@ -2,7 +2,7 @@
 
 `ambtool` is a small AMIX command-line companion for the **Amiberry Host Tools** interface. It runs inside AMIX and uses Amiberry's UAE Host Tools dispatcher to inspect and change emulator configuration, transfer files between AMIX and the emulator host, access the host clipboard, and control emulated floppy drives.
 
-The project is a focused AMIX/m68k port of selected Host Tools functionality. It is based on the Host Tools project and its UAE resource / Host Tools dispatcher interfaces, rather than being a port of the complete AmigaOS installer, drivers, or libraries.  Currently not every feature of Host Tools is supported.  Currently tested with **Amiberry 8.6.0** but should work with any version with host tool support.
+The project is a focused AMIX/m68k port of selected Host Tools functionality. It is based on the Host Tools project and its UAE resource / Host Tools dispatcher interfaces, rather than being a port of the complete AmigaOS installer, drivers, or libraries.  Currently not every feature of Host Tools is supported.  Currently tested with **Amiberry 8.6.0** but should work with any later versions with host tool support.
 
 - Reference: <https://github.com/BlitterStudio/host-tools>
 - Install prefix used by the AMIX package: `/opt/amix`
