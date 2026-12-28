@@ -176,6 +176,20 @@ read_native_code_setting()
     return 1
 }
 
+# Amiberry applies a config set at its next preferences update, so a get
+# straight after a set can still return the old value: poll for up to 10 s.
+wait_native_code()
+{
+    WAIT_TRIES=0
+    while [ "$WAIT_TRIES" -lt 10 ]; do
+        if read_native_code_setting && [ "$NATIVE_CODE_VALUE" = "$1" ]; then
+            return 0
+        fi
+        WAIT_TRIES=`expr "$WAIT_TRIES" + 1`
+        sleep 1
+    done
+    return 1
+}
 
 enable_host_code()
 {
@@ -215,7 +229,7 @@ enable_host_code()
         return 1
     fi
 
-    if read_native_code_setting; then
+    if wait_native_code true; then
         case "$NATIVE_CODE_VALUE" in
             true)
                 HOST_CODE_ENABLED=yes
@@ -263,7 +277,7 @@ restore_native_code()
         return 1
     fi
 
-    if read_native_code_setting; then
+    if wait_native_code "$NATIVE_CODE_ORIGINAL"; then
         if [ "$NATIVE_CODE_VALUE" = "$NATIVE_CODE_ORIGINAL" ]; then
             case "$NATIVE_CODE_ORIGINAL" in
                 true) HOST_CODE_ENABLED=yes ;;
