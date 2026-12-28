@@ -1,3 +1,11 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Developed for AMIX with AI assistance.
+ * The Amiberry Host Tools implementation by Dimitris Panokostas
+ * was consulted as a reference for the Host Tools interface and behaviour.
+ */
+
 #ifndef AMBTOOL_UAE_H
 #define AMBTOOL_UAE_H
 
@@ -30,6 +38,8 @@ int uae_copy_put(
     const char *host_path,
     int force
 );
+
+int uae_host_delete(const char *host_path);
 
 int uae_clip_copy_stdin(void);
 

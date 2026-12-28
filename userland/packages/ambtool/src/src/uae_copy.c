@@ -1,3 +1,11 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Developed for AMIX with AI assistance.
+ * The Amiberry Host Tools implementation by Dimitris Panokostas
+ * was consulted as a reference for the Host Tools interface and behaviour.
+ */
+
 #include <sys/types.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -608,6 +616,28 @@ static int copy_install_temp(const char *temporary, const char *destination,
         copy_report("ambtool: warning: completed file installed but temporary link remains\n");
 
     return 0;
+}
+
+
+static int copy_build_delete_command(const char *host_path)
+{
+    struct string_builder builder;
+
+    builder.text = copy_command;
+    builder.used = 0;
+    builder.capacity = sizeof(copy_command);
+    copy_command[0] = '\0';
+
+    return builder_append(&builder, "f=") &&
+           builder_append_host_path(&builder, host_path) &&
+           builder_append(&builder,
+               "; if [ -L \"$f\" ]; then echo ERR SYMLINK; exit 3; fi;"
+               " if [ ! -e \"$f\" ]; then echo OK; exit 0; fi;"
+               " if [ ! -f \"$f\" ]; then echo ERR NOTFILE; exit 2; fi;"
+               " if rm -- \"$f\" 2>/dev/null &&"
+               " [ ! -e \"$f\" ] && [ ! -L \"$f\" ]; then"
+               " echo OK; exit 0; fi;"
+               " echo ERR REMOVE; exit 4");
 }
 
 static int copy_status_exit_ok(unsigned long handle, unsigned long *exit_code)
@@ -1757,6 +1787,117 @@ transfer_done:
 done:
     if (session_open)
         copy_pipe_close(handle);
+    copy_context_close();
+    return result;
+}
+
+int uae_host_delete(const char *host_path)
+{
+    unsigned long handle;
+    unsigned long idle;
+    unsigned long exit_code;
+    long got;
+    char line[128];
+    int session_open;
+    int ended;
+    int result;
+    int reply_kind;
+    const char *failure;
+
+    handle = 0;
+    idle = 0;
+    exit_code = 0;
+    session_open = 0;
+    ended = 0;
+    result = -1;
+    failure = 0;
+    copy_replies.used = 0;
+
+    if (!copy_path_valid(host_path)) {
+        copy_report("ambtool: invalid or overlong host path (control characters are not supported)\n");
+        return -1;
+    }
+
+    if (!copy_build_delete_command(host_path)) {
+        copy_report("ambtool: host path makes the generated command too long\n");
+        return -1;
+    }
+
+    if (copy_context_open() != 0)
+        return -1;
+
+    if (copy_pipe_open(copy_command, &handle) != 0)
+        goto done;
+
+    session_open = 1;
+
+    reply_kind = reply_get_line(handle, line, sizeof(line), &idle);
+
+    if (reply_kind <= 0) {
+        failure = "host did not return a deletion result";
+    } else if (!copy_text_equal(line, "OK")) {
+        if (copy_text_equal(line, "ERR SYMLINK"))
+            failure = "host path is a symbolic link; refusing to delete it";
+        else if (copy_text_equal(line, "ERR NOTFILE"))
+            failure = "host path is not a regular file";
+        else if (copy_text_equal(line, "ERR REMOVE"))
+            failure = "host file could not be removed or its absence could not be verified";
+        else
+            failure = "host rejected the deletion request";
+    }
+
+    /*
+     * Drain the pipe to EOF. Success requires both the explicit OK
+     * response and a successful host process exit status.
+     */
+    for (;;) {
+        got = copy_pipe_read(handle, UAE_BUFFER_SIZE);
+
+        if (got > 0) {
+            if (failure == 0)
+                failure = "unexpected extra output from host after deletion result";
+
+            idle = 0;
+            continue;
+        }
+
+        if (got < 0) {
+            ended = 1;
+            break;
+        }
+
+        if (copy_wait_idle(handle, &idle) != 0) {
+            if (failure == 0)
+                failure = "host did not finish the deletion operation";
+            break;
+        }
+    }
+
+    if (failure == 0) {
+        if (!ended) {
+            failure = "host pipe did not reach EOF";
+        } else if (!copy_status_exit_ok(handle, &exit_code)) {
+            failure = "host did not confirm successful deletion";
+        } else {
+            result = 0;
+        }
+    }
+
+    if (session_open) {
+        copy_pipe_close(handle);
+        session_open = 0;
+    }
+
+    if (failure != 0) {
+        copy_report("ambtool: ");
+        copy_report(failure);
+        copy_report("\n");
+    }
+
+done:
+    if (session_open)
+        copy_pipe_close(handle);
+
     copy_context_close();
     return result;
 }

@@ -18,7 +18,7 @@ HOST_BASE=${AMBTOOL_SMOKE_HOST_BASE-/tmp/ambtool-smoke-host.$$}
 HOST_FILE=${HOST_BASE}.dat
 HOST_ADF=${HOST_BASE}.adf
 DISK_DRIVE=${AMBTOOL_SMOKE_DISK_DRIVE-}
-TMP_DIR=/tmp/ambtool-smoke.$$
+TMP_DIR=
 
 PASS_COUNT=0
 FAIL_COUNT=0
@@ -26,6 +26,8 @@ SKIP_COUNT=0
 
 CLIP_SAVED=no
 DISK_INSERTED=no
+HOST_FILE_CREATED=no
+HOST_ADF_CREATED=no
 
 HOST_CODE_CHANGE_ATTEMPTED=no
 HOST_CODE_ENABLED=no
@@ -302,6 +304,28 @@ cleanup_disk()
             ;;
     esac
 }
+
+# Delete only a host file which this test run successfully created.
+# ambtool delete verifies that the path is absent before returning success.
+cleanup_created_host_file()
+{
+    CLEANUP_PATH=$1
+    CLEANUP_DESCRIPTION=$2
+
+    printf 'CLEANUP: removing %s from the Amiberry host: %s\n' \
+        "$CLEANUP_DESCRIPTION" "$CLEANUP_PATH"
+
+    if "$AMBTOOL" delete "$CLEANUP_PATH" \
+        >"$TMP_DIR/stdout" 2>"$TMP_DIR/stderr"
+    then
+        pass "removed $CLEANUP_DESCRIPTION from host ($CLEANUP_PATH)"
+        return 0
+    fi
+
+    fail "could not remove $CLEANUP_DESCRIPTION; host path may remain: $CLEANUP_PATH"
+    return 1
+}
+
 cleanup()
 {
     CLEANUP_STATUS=0
@@ -327,13 +351,43 @@ cleanup()
         fi
     fi
 
+    # These files are removed only when their corresponding put
+    # operation succeeded during this test run.
+    if [ "$HOST_FILE_CREATED" = yes ]; then
+        if cleanup_created_host_file "$HOST_FILE" 'transfer test file'; then
+            HOST_FILE_CREATED=no
+        else
+            CLEANUP_STATUS=1
+        fi
+    fi
+
+    # Never remove the ADF while it might still be mounted.
+    if [ "$HOST_ADF_CREATED" = yes ]; then
+        if [ "$DISK_INSERTED" = yes ]; then
+            fail "preserving host test ADF because $DISK_DRIVE may still contain it; path: $HOST_ADF"
+            CLEANUP_STATUS=1
+        else
+            if cleanup_created_host_file "$HOST_ADF" 'test ADF image'; then
+                HOST_ADF_CREATED=no
+            else
+                CLEANUP_STATUS=1
+            fi
+        fi
+    fi
+
+    # Host operations must finish before Native Code is disabled.
     if disable_host_code; then
         :
     else
         CLEANUP_STATUS=1
     fi
 
-    rm -rf "$TMP_DIR"
+    if rm -rf "$TMP_DIR" && [ ! -d "$TMP_DIR" ]; then
+        pass "removed guest temporary directory $TMP_DIR"
+    else
+        fail "could not remove guest temporary directory: $TMP_DIR"
+        CLEANUP_STATUS=1
+    fi
 
     return "$CLEANUP_STATUS"
 }
@@ -356,14 +410,19 @@ finish()
 
 umask 077
 
-while [ -d "$TMP_DIR" ]; do
-    TMP_DIR=${TMP_DIR}x
+# S5 directory components are limited to 14 characters. Use a
+# one-character prefix plus the process ID, trying alternatives if needed.
+TMP_DIR=
+for TMP_PREFIX in a b c d e f g h i j; do
+    TMP_CANDIDATE=/tmp/${TMP_PREFIX}$$
+    if mkdir "$TMP_CANDIDATE" 2>/dev/null; then
+        TMP_DIR=$TMP_CANDIDATE
+        break
+    fi
 done
 
-if mkdir "$TMP_DIR"; then
-    :
-else
-    printf 'ERROR: cannot create temporary directory %s\n' "$TMP_DIR"
+if [ -z "$TMP_DIR" ]; then
+    printf 'ERROR: cannot create a short guest temporary directory (last tried: %s)\n' "$TMP_CANDIDATE"
     exit 1
 fi
 
@@ -441,6 +500,10 @@ if [ "$FAIL_COUNT" -eq 0 ]; then
     # Enable native code for host-facing operations.
     if enable_host_code; then
 
+        # Verify the delete command refuses directories.
+        run_fail 'delete refuses to remove a host directory' \
+            "$AMBTOOL" delete /tmp
+
         # File-transfer tests.
         printf 'ambtool smoke transfer payload A\nsecond line\n' >"$TMP_DIR/source-a"
         printf 'ambtool smoke transfer payload B\000binary-tail\n' >"$TMP_DIR/source-b"
@@ -448,6 +511,8 @@ if [ "$FAIL_COUNT" -eq 0 ]; then
         if run_ok 'put creates a host-side file' \
             "$AMBTOOL" put "$TMP_DIR/source-a" "$HOST_FILE"
         then
+            HOST_FILE_CREATED=yes
+
             if run_ok 'get verifies the uploaded host-side file' \
                 "$AMBTOOL" get "$HOST_FILE" "$TMP_DIR/uploaded-a"
             then
@@ -710,6 +775,8 @@ if [ "$FAIL_COUNT" -eq 0 ]; then
                             if run_ok 'put creates temporary ADF image on host' \
                                 "$AMBTOOL" put "$TMP_DIR/smoke.adf" "$HOST_ADF"
                             then
+                                HOST_ADF_CREATED=yes
+
                                 # Recheck the drive immediately before insertion.
                                 disk_state "$DISK_DRIVE" ""
 

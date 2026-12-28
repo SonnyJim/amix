@@ -169,7 +169,7 @@ The `disk` command uses UAE resource operations and does **not** require `native
 
 ## Runtime requirements
 
-- Amiberry **8.6.0** with the UAE Host Tools dispatcher enabled.
+- Amiberry **8.6.0** or later with the UAE Host Tools dispatcher enabled. (Only tested on 8.6.0 on Linux at this point)
 - AMIX running under that Amiberry instance.
 - For `get`, `put`, and `clip`: Amiberry's `native_code` preference must be enabled. `ambtool` verifies the live value before using HostShell operations.
 - For clipboard operations: the appropriate host clipboard backend (`wl-copy`/`wl-paste`, `xclip`, `xsel`, or `pbcopy`/`pbpaste`) must be available to the Amiberry process.
@@ -217,3 +217,7 @@ The development build has been exercised under Amiberry 8.6.0. File transfer bou
 Disk drive listing was exercised in Amiberry and DF0 was confirmed to read a complete 901,120-byte ADF image through both block and raw floppy devices. The AMIX S5 floppy-format/write/eject/reinsert/remount round trip is a separate filesystem test and is not a capability provided by `ambtool` itself.
 
 These are emulator tests. They do not establish performance or behaviour on physical Amiga hardware.
+
+## Acknowledgements
+
+ambtool was developed for AMIX with AI assistance. The Amiberry Host Tools implementation by Dimitris Panokostas was consulted as a reference for the Host Tools interface and behaviour. This acknowledgement recognises the upstream reference and does not claim that Dimitris authored or owns ambtool.

@@ -1,3 +1,11 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Developed for AMIX with AI assistance.
+ * The Amiberry Host Tools implementation by Dimitris Panokostas
+ * was consulted as a reference for the Host Tools interface and behaviour.
+ */
+
 #include <unistd.h>
 
 #include "uae.h"
@@ -171,6 +179,7 @@ static void usage(void)
         "  ambtool config list\n"
         "  ambtool get <host-path> <amix-destination> [force]\n"
         "  ambtool put <amix-source> <host-path-or-directory> [force]\n"
+        "  ambtool delete <host-file>\n"
         "  ambtool clip [copy|-c] [text...]\n"
         "  ambtool clip paste|-p\n"
 	"  cat somefile.txt | ambtool clip\n"
@@ -184,8 +193,16 @@ int main(int argc, char **argv)
     int force;
 
     /*
-     * Mandatory first operation for every invocation.
-     * No command-specific action precedes version validation.
+     * A bare invocation requests usage. Handle it before accessing
+     * /dev/mem so help is available without Amiberry Host Tools.
+     */
+    if (argc == 1) {
+        usage();
+        return 0;
+    }
+
+    /*
+     * Host Tools validation is the first operation for actual commands.
      */
     if (uae_validate(&version) != 0)
         return 1;
@@ -214,6 +231,9 @@ int main(int argc, char **argv)
     if (argc >= 2 &&
         (string_equals(argv[1], "disk") || string_equals(argv[1], "host-disk")))
         return uae_disk_command(argc - 1, &argv[1]);
+
+    if (argc == 3 && string_equals(argv[1], "delete"))
+        return uae_host_delete(argv[2]) == 0 ? 0 : 1;
 
     if ((argc == 4 || argc == 5) && string_equals(argv[1], "get")) {
         force = argc == 5 && string_equals(argv[4], "force");

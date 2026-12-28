@@ -1,3 +1,11 @@
+/*
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Developed for AMIX with AI assistance.
+ * The Amiberry Host Tools implementation by Dimitris Panokostas
+ * was consulted as a reference for the Host Tools interface and behaviour.
+ */
+
 #include <sys/types.h>
 #include <sys/mman.h>
 #include <fcntl.h>
