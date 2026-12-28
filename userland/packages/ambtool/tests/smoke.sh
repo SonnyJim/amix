@@ -563,6 +563,12 @@ if [ "$FAIL_COUNT" -eq 0 ]; then
         run_fail 'delete refuses to remove a host directory' \
             "$AMBTOOL" delete /tmp
 
+        run_fail 'delete refuses a relative host path' \
+            "$AMBTOOL" delete ambtool-smoke-relative
+
+        run_fail 'delete reports an absent host file' \
+            "$AMBTOOL" delete "${HOST_BASE}.absent"
+
         # File-transfer tests.
         printf 'ambtool smoke transfer payload A\nsecond line\n' >"$TMP_DIR/source-a"
         printf 'ambtool smoke transfer payload B\000binary-tail\n' >"$TMP_DIR/source-b"

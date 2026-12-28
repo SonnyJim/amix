@@ -631,7 +631,7 @@ static int copy_build_delete_command(const char *host_path)
            builder_append_host_path(&builder, host_path) &&
            builder_append(&builder,
                "; if [ -L \"$f\" ]; then echo ERR SYMLINK; exit 3; fi;"
-               " if [ ! -e \"$f\" ]; then echo OK; exit 0; fi;"
+               " if [ ! -e \"$f\" ]; then echo ERR ABSENT; exit 5; fi;"
                " if [ ! -f \"$f\" ]; then echo ERR NOTFILE; exit 2; fi;"
                " if rm -- \"$f\" 2>/dev/null &&"
                " [ ! -e \"$f\" ] && [ ! -L \"$f\" ]; then"
@@ -1817,6 +1817,16 @@ int uae_host_delete(const char *host_path)
         return -1;
     }
 
+    /*
+     * A relative path would start in the Amiberry process's working
+     * directory on the host, which cannot be seen from AMIX.
+     */
+    if (host_path[0] != '/' &&
+        !(host_path[0] == '~' && (host_path[1] == '\0' || host_path[1] == '/'))) {
+        copy_report("ambtool: delete needs an absolute host path (/... or ~/...)\n");
+        return -1;
+    }
+
     if (!copy_build_delete_command(host_path)) {
         copy_report("ambtool: host path makes the generated command too long\n");
         return -1;
@@ -1839,6 +1849,8 @@ int uae_host_delete(const char *host_path)
             failure = "host path is a symbolic link; refusing to delete it";
         else if (copy_text_equal(line, "ERR NOTFILE"))
             failure = "host path is not a regular file";
+        else if (copy_text_equal(line, "ERR ABSENT"))
+            failure = "host file does not exist";
         else if (copy_text_equal(line, "ERR REMOVE"))
             failure = "host file could not be removed or its absence could not be verified";
         else

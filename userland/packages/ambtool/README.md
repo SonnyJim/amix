@@ -104,7 +104,7 @@ ambtool delete /tmp/somefile.dat
 
 The path is interpreted on the Amiberry host, not on AMIX.  Only regular files can be deleted. Directories and symbolic links, including dangling symbolic links, are refused.
 
-If the path does not exist, the command succeeds without changing anything. After removing an existing file, `ambtool` verifies that the path no longer exists.
+The path must be absolute (`/...`) or start with `~/` (the host user's home directory); a relative path is refused, because it would start in the Amiberry process's working directory. If the path does not exist, the command reports it and exits with status 1. After removing an existing file, `ambtool` verifies that the path no longer exists.
 
 This operation requires a working Amiberry Host Tools interface and `native_code=true`.
 

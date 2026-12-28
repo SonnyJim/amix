@@ -265,7 +265,7 @@ mount or interpret the disk filesystem inside AMIX.
 .TP
 .B ambtool delete
 .I host-file
-Delete a regular file on the Amiberry host. Symbolic links and directories are refused. If the path is already absent, the command succeeds without changing anything. Successful deletion is verified before the command returns.
+Delete a regular file on the Amiberry host. Symbolic links and directories are refused. The path must be absolute or start with ~/; a relative path is refused. If the path does not exist, the command reports it and exits with status 1. Successful deletion is verified before the command returns.
 
 .SH REQUIREMENTS
 .IP \(bu 3
