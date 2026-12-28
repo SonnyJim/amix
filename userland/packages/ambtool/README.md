@@ -11,7 +11,6 @@ The project is a focused AMIX/m68k port of selected Host Tools functionality. It
 Every invocation validates the Host Tools dispatcher before doing command-specific work. The current port intentionally fails closed when the dispatcher is missing or the emulator version is not >=8.6.0.  You may need to add the following to your Amiberry config to get the host tool interface to be available:
 
 ```
-boot_rom_uae=min
 uaeboard=full_off
 ```
 
@@ -89,6 +88,25 @@ ambtool put /mnt/readme.txt /home/user/Documents/readme.txt force
 The source path is interpreted inside AMIX. The destination path is interpreted on the **Amiberry host**. An existing destination is protected unless `force` is supplied. Both directions support binary data and paths containing spaces.
 
 The copy implementation uses the HostShell pipe operations and a dedicated 4 KiB UAE Board transfer buffer. File sizes are limited to 2 GiB).
+
+### Delete a host file
+
+
+```sh
+ambtool delete <host-path>
+```
+
+Example:
+
+```sh
+ambtool delete /tmp/somefile.dat
+```
+
+The path is interpreted on the Amiberry host, not on AMIX.  Only regular files can be deleted. Directories and symbolic links, including dangling symbolic links, are refused.
+
+If the path does not exist, the command succeeds without changing anything. After removing an existing file, `ambtool` verifies that the path no longer exists.
+
+This operation requires a working Amiberry Host Tools interface and `native_code=true`.
 
 ### Host clipboard (`clip`)
 
@@ -188,8 +206,8 @@ The development build has been exercised under Amiberry 8.6.0. File transfer bou
 
 Disk drive listing was exercised in Amiberry and DF0 was confirmed to read a complete 901,120-byte ADF image through both block and raw floppy devices. The AMIX S5 floppy-format/write/eject/reinsert/remount round trip is a separate filesystem test and is not a capability provided by `ambtool` itself.
 
-These are emulator tests. They do not establish performance or behaviour on physical Amiga hardware.
-
 ## Acknowledgements
 
-ambtool was developed for AMIX with AI assistance. The Amiberry Host Tools implementation by Dimitris Panokostas was consulted as a reference for the Host Tools interface and behaviour. This acknowledgement recognises the upstream reference and does not claim that Dimitris authored or owns ambtool.
+ambtool was developed for AMIX by SonnyJim with AI assistance. The Amiberry Host Tools implementation by Dimitris Panokostas was consulted as a reference for the Host Tools interface and behaviour. This acknowledgement recognises the upstream reference and does not claim that Dimitris authored or owns ambtool.
+
+
