@@ -50,7 +50,7 @@ ambtool config set cpu_threaded true
 The `config` command uses Amiberry's configuration interface. A successful `set` is not a substitute for a subsequent `get` when verifying a preference; read the value back to confirm what Amiberry accepted.
 
 
-Run `ambtool config help` to list the configuration options exposed by the
+Run `ambtool config list` to list the configuration options exposed by the
 running Amiberry build. It prints one `name=value` entry per line, including
 each option's current value. The list is generated from the active Amiberry
 configuration store at runtime, so it follows the options exposed by that
