@@ -385,9 +385,9 @@ int uae_validate(unsigned long *version)
     calltrap = (uae_calltrap_fn)runtime.hosttools_entry;
     result = (unsigned long)(*calltrap)(0);
 
-    if (result != UAE_SUPPORTED_VERSION) {
+    if (result < UAE_SUPPORTED_VERSION) {
         report("ambtool: unsupported Amiberry version; ");
-        report("this build requires Amiberry 8.6.0\n");
+        report("this build requires Amiberry 8.6.0 or later\n");
         return -1;
     }
 
@@ -522,7 +522,7 @@ int uae_config_get(
 
     /*
      * This is the first writable /dev/mem operation. It occurs only
-     * after uae_validate() has accepted Amiberry 8.6.0.
+     * after uae_validate() has accepted Amiberry 8.6.0 or later.
      */
     fd = open("/dev/mem", O_RDWR);
 

@@ -68,8 +68,8 @@ provide AmigaDOS filesystem support inside AMIX.
 .PP
 Each invocation validates the Host Tools dispatcher before performing the
 requested command.  This version of the port supports the Amiberry 8.6.0
-Host Tools dispatcher and fails closed when the dispatcher is missing or a
-different version is detected.
+Host Tools dispatcher and later versions, and fails closed when the
+dispatcher is missing or an earlier version is detected.
 .SH COMMANDS
 .SS version
 .TP
@@ -269,7 +269,7 @@ Delete a regular file on the Amiberry host. Symbolic links and directories are r
 
 .SH REQUIREMENTS
 .IP \(bu 3
-An AMIX m68k guest running under Amiberry 8.6.0 with the UAE Host Tools
+An AMIX m68k guest running under Amiberry 8.6.0 or later with the UAE Host Tools
 dispatcher available.
 .IP \(bu 3
 Root privileges in AMIX.  The dispatcher validation and UAE Board access use
@@ -292,7 +292,7 @@ For disk operations, the requested floppy drive must be configured and the
 host image path must be accessible to Amiberry.
 .SH LIMITATIONS
 .IP \(bu 3
-Only the Amiberry 8.6.0 Host Tools dispatcher is currently supported.
+Only Amiberry 8.6.0 has been tested; earlier versions are refused.
 .IP \(bu 3
 File-transfer and clipboard payloads are limited to 2,147,483,647 bytes.
 .IP \(bu 3
