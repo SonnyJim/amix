@@ -4,10 +4,9 @@ PKG=xmine
 VERSION=1.0.3
 PKGREV=1
 SHARED_PKGREV=1.s
-SOURCE_EPOCH=788400000   # 1994-12-26, timestamp of the upstream xmine.c
 
-SUMMARY="xmine 1.0.3-Xaw - X11 Minesweeper game"
-SHARED_SUMMARY="xmine 1.0.3-Xaw - X11 Minesweeper game (shared X11)"
+SUMMARY="xmine 1.0.3-Xaw - X11 Minesweeper game. This product includes software developed by Paul Falstad and Joerg Wunsch."
+SHARED_SUMMARY="xmine 1.0.3-Xaw - X11 Minesweeper game (shared X11). This product includes software developed by Paul Falstad and Joerg Wunsch."
 
 DESC="xmine is an X11 Minesweeper game using the Athena Widget Set (Xaw) and a bundled Canvas widget. Installs the game, app-defaults, manual page, upstream source archive, relinkable object files and licence notices under /opt/amix/X11R6. This product includes software developed by Paul Falstad and Joerg Wunsch."
 

@@ -25,7 +25,7 @@ if [ "$XMINE_VARIANT" = shared ]; then
 fi
 
 # Platform defines used by the X11R6.3 client recipes.
-XDEFS="-DAMIX -Dm68k -DSVR4"
+XDEFS="-DAMIX -Dm68k"
 
 # Libraries in XawClientLibs, followed by the platform libraries.
 XSYSLIBS="-lSM -lICE -lXext -lX11 -lsocket -lnsl"
@@ -219,12 +219,13 @@ stage() {
     # Preserve upstream documentation and the package's own build/licence notes.
     cp README "$_xm_doc/README" || return 1
     cp README.jw "$_xm_doc/README-Xaw" || return 1
-    cp "$HERE/LICENSE.LGPL-2.0-or-later" "$_xm_doc/LGPL-2.0-or-later.txt" || return 1
-    cp "$HERE/README.md" "$_xm_doc/PACKAGE-README.md" || return 1
+    cp "$HERE/files/LICENSE.BSD-4-Clause" "$_xm_doc/LICENSE.BSD" || return 1
+    cp "$HERE/files/LICENSE.LGPL-2.0-or-later" "$_xm_doc/LICENSE.LGPL" || return 1
+    cp "$HERE/README.md" "$_xm_doc/PKGREADME" || return 1
 
     # Retain the complete original source distribution.
-    cp "$_xm_archive" "$_xm_src/xmine-1.0.3-Xaw.tar.gz" || return 1
-    chmod 0644 "$_xm_src/xmine-1.0.3-Xaw.tar.gz" || return 1
+    cp "$_xm_archive" "$_xm_src/xmine-src.tgz" || return 1
+    chmod 0644 "$_xm_src/xmine-src.tgz" || return 1
 
     # Extract the complete leading copyright/licence comments from each
     # component, without modifying either upstream source file.
@@ -333,8 +334,9 @@ RELINK
     chmod 0644 \
         "$_xm_doc/README" \
         "$_xm_doc/README-Xaw" \
-        "$_xm_doc/LGPL-2.0-or-later.txt" \
-        "$_xm_doc/PACKAGE-README.md" \
+        "$_xm_doc/LICENSE.BSD" \
+        "$_xm_doc/LICENSE.LGPL" \
+        "$_xm_doc/PKGREADME" \
         "$_xm_doc/xmine-NOTICE" \
         "$_xm_doc/Canvas-NOTICE" \
         "$_xm_doc/X11R6.3-LABEL" \
